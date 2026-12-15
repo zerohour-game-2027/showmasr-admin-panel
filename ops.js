@@ -206,34 +206,29 @@ VIEWS.reports = {
   title: 'التقارير',
   async render(el) {
     el.innerHTML = '<div class="empty">جاري التحميل…</div>';
-    const cnt = async (p) => { try { const r = await api(p, { count: true }); return r.total; } catch (e) { return null; } };
     try {
+      const res = await Promise.all([
+        api('/rest/v1/orders?select=status,subtotal,shipping_amount&limit=1000').catch(() => []),
+        api('/rest/v1/order_items?select=product_name,qty,line_total&limit=1000').catch(() => []),
+        rpc('admin_customer_sources').catch(() => []),
+        api('/rest/v1/products?select=id', { count: true }).catch(() => ({ total: null }))
+      ]);
+      const orders = res[0] || [], items = res[1] || [], sources = res[2] || [], prodCount = res[3] && res[3].total;
       const statuses = Object.keys(STATUS);
-      const counts = {};
-      await Promise.all(statuses.map(async s => { counts[s] = await cnt('/rest/v1/orders?select=id&status=eq.' + s); }));
-      const total = await cnt('/rest/v1/orders?select=id');
-      let revenue = null, doneCount = counts.done;
-      try {
-        const rows = await api('/rest/v1/orders?select=subtotal,shipping_amount&status=eq.done&limit=1000');
-        revenue = (rows || []).reduce((s, r) => s + (Number(r.subtotal) || 0) + (Number(r.shipping_amount) || 0), 0);
-      } catch (e) { }
-      let top = [];
-      try {
-        const rows = await api('/rest/v1/order_items?select=product_name,qty,line_total&limit=1000');
-        const agg = {};
-        (rows || []).forEach(r => { const k = r.product_name || '—'; agg[k] = agg[k] || { qty: 0, val: 0 }; agg[k].qty += Number(r.qty) || 0; agg[k].val += Number(r.line_total) || 0; });
-        top = Object.keys(agg).map(k => ({ k, qty: agg[k].qty, val: agg[k].val })).sort((a, b) => b.val - a.val).slice(0, 10);
-      } catch (e) { }
-      let sources = [];
-      try { sources = await rpc('admin_customer_sources'); } catch (e) { sources = []; }
-
+      const counts = {}; statuses.forEach(s => counts[s] = 0);
+      let revenue = 0;
+      orders.forEach(o => { if (counts[o.status] != null) counts[o.status]++; if (o.status === 'done') revenue += (Number(o.subtotal) || 0) + (Number(o.shipping_amount) || 0); });
+      const agg = {};
+      items.forEach(r => { const k = r.product_name || '—'; agg[k] = agg[k] || { qty: 0, val: 0 }; agg[k].qty += Number(r.qty) || 0; agg[k].val += Number(r.line_total) || 0; });
+      const top = Object.keys(agg).map(k => ({ k, qty: agg[k].qty, val: agg[k].val })).sort((a, b) => b.val - a.val).slice(0, 10);
       el.innerHTML = `<div class="cards">
-        <div class="card"><div class="k">إجمالي الطلبات</div><div class="v">${total == null ? '—' : money(total)}</div><div class="n">${total === 0 ? 'القاعدة فاضية — مش عطل' : ''}</div></div>
-        <div class="card"><div class="k">طلبات مكتملة (تم التسليم)</div><div class="v">${doneCount == null ? '—' : money(doneCount)}</div></div>
-        <div class="card"><div class="k">قيمة المسلّم (بنود + شحن)</div><div class="v">${revenue == null ? '—' : money(revenue) + ' ج.م'}</div><div class="n">${revenue != null ? 'أول 1000 طلب مسلّم' : ''}</div></div>
+        <div class="card"><div class="k">إجمالي الطلبات</div><div class="v">${money(orders.length)}</div><div class="n">${orders.length === 0 ? 'القاعدة فاضية — مش عطل' : ''}</div></div>
+        <div class="card"><div class="k">طلبات مكتملة (تم التسليم)</div><div class="v">${money(counts.done)}</div></div>
+        <div class="card"><div class="k">قيمة المسلّم (بنود + شحن)</div><div class="v">${money(revenue)} ج.م</div><div class="n">${orders.length >= 1000 ? 'أول 1000 طلب' : ''}</div></div>
+        <div class="card"><div class="k">المنتجات في الكتالوج</div><div class="v">${prodCount == null ? '—' : money(prodCount)}</div></div>
       </div>
       <div class="panel" style="margin-bottom:18px"><div class="bar"><b>توزيع الحالات</b></div>
-        <table><thead><tr><th>الحالة</th><th>عدد</th></tr></thead><tbody>${statuses.map(s => `<tr><td>${stPill(s)}</td><td class="num">${counts[s] == null ? '—' : money(counts[s])}</td></tr>`).join('')}</tbody></table></div>
+        <table><thead><tr><th>الحالة</th><th>عدد</th></tr></thead><tbody>${statuses.map(s => `<tr><td>${stPill(s)}</td><td class="num">${money(counts[s])}</td></tr>`).join('')}</tbody></table></div>
       <div class="panel" style="margin-bottom:18px"><div class="bar"><b>أعلى المنتجات (بإجمالي البنود)</b></div>
         ${top.length ? `<table><thead><tr><th>المنتج</th><th>كمية</th><th>قيمة</th></tr></thead><tbody>${top.map(t => `<tr><td>${esc(t.k)}</td><td class="num">${money(t.qty)}</td><td class="num">${money(t.val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">مفيش بنود كفاية</div>'}</div>
       <div class="panel"><div class="bar"><b>مصادر العملاء</b></div>
