@@ -71,6 +71,7 @@ async function signIn(ident, pw) {
   saveSess(j);
   await loadProfile();
 }
+const KNOWN_PERMS = ['products_edit', 'settings_edit', 'orders_view', 'orders_update', 'orders_cancel', 'orders_delete', 'prices_edit', 'customers_view', 'customers_contact', 'support_reply', 'support_initiate', 'staff_manage', 'site_manage', 'site_dev'];
 async function loadProfile() {
   const uid = S.sess && S.sess.user && S.sess.user.id;
   let rows = [];
@@ -79,8 +80,23 @@ async function loadProfile() {
   S.profile = p;
   S.role = p.role || null;
   S.perms = Array.isArray(p.permissions) ? p.permissions.slice() : [];
-  if (!p.id) { // fall back to jwt email when profiles is not readable
-    S.profile = { email: (S.sess.user && S.sess.user.email) || '', name: '', role: null };
+  if (!p.id) S.profile = { email: (S.sess.user && S.sess.user.email) || '', name: '', role: null };
+  /* fallback: ask the DB directly when the profile row is not readable */
+  if (!S.role && !S.perms.length) {
+    let staff = false;
+    for (const fn of ['is_staff', 'sm_is_staff']) {
+      try { const r = await rpc(fn, {}); if (r === true || r === 'true') { staff = true; break; } } catch (e) { }
+    }
+    if (staff) {
+      const found = [];
+      await Promise.all(KNOWN_PERMS.map(async (perm) => {
+        for (const fn of ['has_perm', 'sm_can']) {
+          try { const r = await rpc(fn, { p: perm }); if (r === true) { found.push(perm); return; } } catch (e) { }
+        }
+      }));
+      S.perms = found;
+      S.role = found.length ? 'staff' : 'staff';
+    }
   }
 }
 function can(perm) {
