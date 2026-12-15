@@ -42,6 +42,7 @@ async function api(path, opt) {
   }
   const h = { apikey: KEY, 'Content-Type': 'application/json' };
   if (S.sess && S.sess.access_token) h.Authorization = 'Bearer ' + S.sess.access_token;
+  if (opt.count) h.Prefer = 'count=exact';
   if (opt.prefer) h.Prefer = opt.prefer;
   if (opt.headers) Object.assign(h, opt.headers);
   const r = await fetch(SB + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
