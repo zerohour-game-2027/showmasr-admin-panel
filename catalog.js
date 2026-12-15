@@ -259,6 +259,10 @@ async function productEditor(id) {
         video_caption: $('#f_ytcap').value.trim() || null
       };
       if (!body.name) throw new Error('اسم المنتج مطلوب');
+      /* required columns: never send null where the table says NOT NULL */
+      const REQ_NUM = { designs_max: 1, min_qty: 1, step: 1, per: 1, base: 0, sort: 0, design_fee_logo: 0, design_fee_layout: 0, design_extra_price: 0 };
+      Object.keys(REQ_NUM).forEach(k => { if (body[k] == null) body[k] = REQ_NUM[k]; });
+      Object.keys(body).forEach(k => { if (body[k] === null && ['tiers','qty_discounts','print_grid','print_overlap_grid','images','opt1','opt2'].indexOf(k) >= 0) body[k] = (k === 'tiers' || k === 'images' || k === 'opt1' || k === 'opt2') ? [] : {}; });
       let pid = id;
       if (id) {
         await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: body, prefer: 'return=minimal' });

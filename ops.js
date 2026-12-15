@@ -54,11 +54,7 @@ VIEWS.orders = {
     }
     $('#ostatus').onchange = () => { status = $('#ostatus').value; page = 0; load(); };
     $('#oq').oninput = () => { clearTimeout(window.__oqT); window.__oqT = setTimeout(() => { q = $('#oq').value.trim(); page = 0; load(); }, 350); };
-    $('#onew').onclick = () => {
-      const m = modal({ title: 'إنشاء طلب' });
-      m.body.innerHTML = `<p style="margin:0 0 10px">إنشاء طلب من اللوحة محتاج دالة على الداتابيز من وكيل التطبيق (الموظف عنده صلاحية تعديل الطلبات بس، مفيش صلاحية إدخال على جدول <span class="mono">orders</span>).</p>
-        <p class="muted" style="margin:0">الطلبات بتيجي من التطبيق والموقع، وبتتعدّل من هنا: الحالة، البنود، الفاتورة.</p>`;
-    };
+    $('#onew').onclick = () => orderCreate();
     load();
   }
 };
