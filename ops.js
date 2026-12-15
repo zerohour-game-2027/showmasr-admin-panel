@@ -1,0 +1,247 @@
+/* ShowMasr admin panel — orders, support, reports */
+const STATUS = { sent: 'جديد', confirmed: 'تأكيد سعر', progress: 'تحت التنفيذ', ready: 'جاهز', done: 'تم التسليم', canceled: 'ملغي' };
+const stPill = (s) => `<span class="pill ${s === 'done' ? 'ok' : s === 'canceled' ? 'bad' : s === 'ready' ? 'info' : s === 'progress' ? 'warn' : ''}">${esc(STATUS[s] || s || '')}</span>`;
+
+let CUST = { byId: {}, ok: false };
+async function loadCustomers() {
+  if (CUST.ok) return;
+  try {
+    const rows = await rpc('admin_list_customers');
+    (rows || []).forEach(r => { CUST.byId[r.id || r.user_id] = r; });
+    CUST.ok = true;
+  } catch (e) { CUST.ok = false; }
+}
+const custName = (uid) => { const c = CUST.byId[uid]; return c ? (c.name || c.email || uid) : (uid ? String(uid).slice(0, 8) + '…' : '—'); };
+
+/* ---------- orders ---------- */
+VIEWS.orders = {
+  title: 'الطلبات',
+  async render(el) {
+    await loadCustomers();
+    let status = S.query.status || '', q = S.query.q || '', page = 0, per = 25;
+    el.innerHTML = `<div class="panel">
+      <div class="bar"><b>الطلبات</b>
+        <select id="ostatus" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px">
+          <option value="">كل الحالات</option>${Object.keys(STATUS).map(k => `<option value="${k}" ${k === status ? 'selected' : ''}>${STATUS[k]}</option>`).join('')}
+        </select>
+        <input id="oq" placeholder="رقم الطلب" value="${esc(q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:160px">
+        <div class="sp"></div>
+        <button class="btn" id="onew" title="إنشاء طلب من اللوحة">+ طلب جديد</button>
+      </div><div id="olist"></div></div>`;
+    const box = $('#olist');
+    async function load() {
+      box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+      const f = ['select=id,user_id,status,item_count,subtotal,shipping_method,shipping_amount,est_price,quote_needed,created_at,delivered_at,notes'];
+      if (status) f.push('status=eq.' + status);
+      if (q) f.push('id=ilike.*' + encodeURIComponent(q) + '*');
+      f.push('order=created_at.desc', 'limit=' + per, 'offset=' + page * per);
+      try {
+        const r = await api('/rest/v1/orders?' + f.join('&'), { count: true });
+        box.innerHTML = r.rows.length ? `<table><thead><tr><th>الطلب</th><th>العميل</th><th>الحالة</th><th>عدد البنود</th><th>الإجمالي</th><th>الشحن</th><th>تاريخ</th><th></th></tr></thead><tbody>` +
+          r.rows.map(o => `<tr>
+            <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}</td>
+            <td>${esc(custName(o.user_id))}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
+            <td class="num">${money(o.subtotal)}</td><td class="num">${money(o.shipping_amount)}</td><td class="nowrap">${dt(o.created_at)}</td>
+            <td class="row-actions"><button class="btn sm" data-o="${esc(o.id)}">فتح</button></td></tr>`).join('') + '</tbody></table>' +
+          `<div class="pager"><span>${r.total} طلب · صفحة ${page + 1}</span><div class="sp"></div>
+            <button class="btn sm" id="oprev" ${page === 0 ? 'disabled' : ''}>السابق</button>
+            <button class="btn sm" id="onext" ${(page + 1) * per >= r.total ? 'disabled' : ''}>التالي</button></div>`
+          : '<div class="empty">مفيش طلبات — قاعدة الطلبات لسه فاضية (ده طبيعي لو مفيش طلبات حقيقية).</div>';
+        if ($('#oprev')) $('#oprev').onclick = () => { page--; load(); };
+        if ($('#onext')) $('#onext').onclick = () => { page++; load(); };
+        box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => orderOpen(b.getAttribute('data-o')));
+      } catch (e) { showErr(box, e); }
+    }
+    $('#ostatus').onchange = () => { status = $('#ostatus').value; page = 0; load(); };
+    $('#oq').oninput = () => { clearTimeout(window.__oqT); window.__oqT = setTimeout(() => { q = $('#oq').value.trim(); page = 0; load(); }, 350); };
+    $('#onew').onclick = () => {
+      const m = modal({ title: 'إنشاء طلب' });
+      m.body.innerHTML = `<p style="margin:0 0 10px">إنشاء طلب من اللوحة محتاج دالة على الداتابيز من وكيل التطبيق (الموظف عنده صلاحية تعديل الطلبات بس، مفيش صلاحية إدخال على جدول <span class="mono">orders</span>).</p>
+        <p class="muted" style="margin:0">الطلبات بتيجي من التطبيق والموقع، وبتتعدّل من هنا: الحالة، البنود، الفاتورة.</p>`;
+    };
+    load();
+  }
+};
+
+async function orderOpen(id) {
+  const m = modal({ title: 'طلب ' + id, wide: true, footer: false });
+  m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
+  try {
+    const [o] = await api('/rest/v1/orders?select=*&id=eq.' + encodeURIComponent(id));
+    if (!o) throw new Error('الطلب مش موجود');
+    let items = [];
+    try { items = await api('/rest/v1/order_items?select=*&order_id=eq.' + encodeURIComponent(id) + '&order=position.asc'); } catch (e) { items = []; }
+    let contact = null;
+    try { const c = await api('/rest/v1/sm_order_contact?select=*&order_id=eq.' + encodeURIComponent(id)); contact = (c && c[0]) || null; } catch (e) { }
+    const c = CUST.byId[o.user_id];
+    m.body.innerHTML = `
+      <div class="grid3" style="margin-bottom:14px">
+        <div class="field"><label>العميل</label><div><b>${esc(custName(o.user_id))}</b></div></div>
+        <div class="field"><label>تاريخ الطلب</label><div>${dt(o.created_at)}</div></div>
+        <div class="field"><label>الحالة</label><div id="curStatus">${stPill(o.status)}</div></div>
+      </div>
+      ${contact ? `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px">${esc(contact.phone || '')} · ${esc(contact.address || '')}</div></div>` : ''}
+      <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
+        ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th></tr></thead><tbody>` +
+          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
+            <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${money(it.unit_price)}</td><td class="num">${money(it.line_total)}</td>
+            <td class="num">${money(it.print_price)}</td><td class="num">${money(it.design_fee)}</td></tr>`).join('') + '</tbody></table>'
+          : '<div class="empty">مفيش بنود</div>'}
+      </div>
+      <div class="grid3" style="margin-bottom:14px">
+        <div class="card"><div class="k">البنود</div><div class="v">${money(o.subtotal)}</div></div>
+        <div class="card"><div class="k">طباعة + تصميم</div><div class="v">${money((o.print_total || 0) + (o.design_total || 0))}</div></div>
+        <div class="card"><div class="k">الشحن (${esc(o.shipping_method || '—')})</div><div class="v">${money(o.shipping_amount)}</div></div>
+      </div>
+      <div class="sect"><h4>تغيير الحالة</h4>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <select id="nstatus" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px">
+            ${Object.keys(STATUS).map(k => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${STATUS[k]}</option>`).join('')}
+          </select>
+          <button class="btn primary" id="saveStatus">حفظ الحالة</button>
+          <div class="sp" style="flex:1"></div>
+          <button class="btn" id="closeModal">إغلاق</button>
+        </div>
+        <div class="field" style="margin-top:10px"><label>ملاحظات داخلية</label><textarea id="onotes">${esc(o.notes || '')}</textarea></div>
+        <button class="btn sm" id="saveNotes" style="margin-top:8px">حفظ الملاحظات</button>
+      </div>`;
+    $('#closeModal').onclick = m.close;
+    $('#saveStatus').onclick = async () => {
+      const s = $('#nstatus').value;
+      const body = { status: s };
+      if (s === 'done' && !o.delivered_at) body.delivered_at = new Date().toISOString();
+      try {
+        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=minimal' });
+        $('#curStatus').innerHTML = stPill(s); toast('اتحدثت الحالة', 'ok');
+      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    };
+    $('#saveNotes').onclick = async () => {
+      try { await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { notes: $('#onotes').value.trim() || null }, prefer: 'return=minimal' }); toast('اتحفظت الملاحظات', 'ok'); }
+      catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    };
+  } catch (e) { showErr(m.body, e); }
+}
+
+/* ---------- support ---------- */
+VIEWS.support = {
+  title: 'الدعم',
+  async render(el) {
+    el.innerHTML = `<div class="panel"><div class="bar"><b>صندوق الدعم</b><div class="sp"></div>
+      <label class="chk"><input type="checkbox" id="sOpenOnly" checked> المفتوح بس</label>
+      <button class="btn sm" id="sReload">تحديث</button></div><div id="slist"></div></div>`;
+    const box = $('#slist');
+    let threads = [];
+    async function load() {
+      box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+      try {
+        try { threads = await rpc('admin_support_threads'); }
+        catch (e) {
+          threads = await api('/rest/v1/sm_support_sessions?select=*&order=opened_at.desc&limit=200');
+          threads = (threads || []).map(t => Object.assign({ user_id: t.user_id }, t));
+        }
+        threads = threads || [];
+        const only = $('#sOpenOnly').checked;
+        const rows = threads.filter(t => !only || !t.closed_at);
+        box.innerHTML = rows.length ? `<table><thead><tr><th>العميل</th><th>النوع</th><th>الحالة</th><th>آخر رسالة</th><th>غير مقروء</th><th>فتح</th></tr></thead><tbody>` +
+          rows.map(t => {
+            const unread = t.unread_admin != null ? t.unread_admin : t.unread;
+            return `<tr><td><b>${esc(t.customer_name || custName(t.user_id))}</b><div class="muted mono">${esc(t.customer_no || '')}</div></td>
+              <td>${esc(t.kind || '')}</td>
+              <td>${t.closed_at ? '<span class="pill">مقفول</span>' : '<span class="pill ok">مفتوح</span>'}${t.solved ? ' <span class="pill info">محلول</span>' : ''}</td>
+              <td class="nowrap">${dt(t.last_message_at || t.last_at || t.opened_at)}</td>
+              <td class="num">${unread ? '<span class="pill bad">' + unread + '</span>' : ''}</td>
+              <td class="row-actions"><button class="btn sm" data-t="${esc(t.user_id)}" data-s="${esc(t.id || '')}">فتح</button></td></tr>`;
+          }).join('') + '</tbody></table>'
+          : '<div class="empty">مفيش محادثات دعم</div>';
+        box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => supportOpen(b.getAttribute('data-t'), b.getAttribute('data-s')));
+      } catch (e) { showErr(box, e); }
+    }
+    $('#sOpenOnly').onchange = load;
+    $('#sReload').onclick = load;
+    load();
+  }
+};
+
+async function supportOpen(userId, sessionId) {
+  const m = modal({ title: 'محادثة دعم', wide: true, footer: false });
+  m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
+  async function draw() {
+    const f = ['select=*', 'user_id=eq.' + encodeURIComponent(userId), 'order=created_at.asc', 'limit=300'];
+    if (sessionId) f.push('session_id=eq.' + encodeURIComponent(sessionId));
+    let msgs = [];
+    try { msgs = await api('/rest/v1/support_messages?' + f.join('&')); } catch (e) { msgs = []; }
+    m.body.innerHTML = `
+      <div class="panel" style="margin-bottom:12px"><div class="bar"><b>${esc(custName(userId))}</b><div class="sp"></div>
+        <button class="btn sm" id="sClose">إنهاء المحادثة</button></div>
+        <div style="max-height:46vh;overflow:auto;padding:12px 14px" id="msgBox">
+          ${msgs.length ? msgs.map(x => `<div style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
+            <div style="max-width:78%;background:${x.sender === 'admin' ? '#eef2f6' : '#fff4e8'};border:1px solid var(--line);border-radius:10px;padding:8px 11px">
+              <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}</div>
+              <div style="white-space:pre-wrap">${esc(x.body || '')}</div>
+              ${x.attachment ? `<div style="margin-top:6px"><a href="${SB}/storage/v1/object/public/support/${encodeURIComponent(x.attachment)}" target="_blank" rel="noopener">${esc(x.attachment_name || 'مرفق')}</a></div>` : ''}
+            </div></div>`).join('') : '<div class="empty">مفيش رسائل</div>'}
+        </div></div>
+      <div class="field"><label>رد</label><textarea id="replyBody" placeholder="اكتب الرد…"></textarea></div>
+      <div style="display:flex;gap:10px;margin-top:10px"><button class="btn primary" id="sendReply">إرسال</button><div class="sp" style="flex:1"></div><button class="btn" id="closeModal">إغلاق</button></div>`;
+    $('#closeModal').onclick = m.close;
+    const mb = $('#msgBox'); if (mb) mb.scrollTop = mb.scrollHeight;
+    $('#sendReply').onclick = async () => {
+      const body = $('#replyBody').value.trim();
+      if (!body) { toast('اكتب الرد الأول'); return; }
+      try {
+        await api('/rest/v1/support_messages', {
+          method: 'POST', prefer: 'return=minimal',
+          body: { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false }
+        });
+        toast('اتبعت', 'ok'); await draw();
+      } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
+    };
+    $('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
+      try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); m.close(); route(); }
+      catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    }, 'إنهاء');
+    try { await rpc('support_mark_read', { p_user: userId }); } catch (e) { }
+  }
+  await draw();
+}
+
+/* ---------- reports ---------- */
+VIEWS.reports = {
+  title: 'التقارير',
+  async render(el) {
+    el.innerHTML = '<div class="empty">جاري التحميل…</div>';
+    const cnt = async (p) => { try { const r = await api(p, { count: true }); return r.total; } catch (e) { return null; } };
+    try {
+      const statuses = Object.keys(STATUS);
+      const counts = {};
+      await Promise.all(statuses.map(async s => { counts[s] = await cnt('/rest/v1/orders?select=id&status=eq.' + s); }));
+      const total = await cnt('/rest/v1/orders?select=id');
+      let revenue = null, doneCount = counts.done;
+      try {
+        const rows = await api('/rest/v1/orders?select=subtotal,shipping_amount&status=eq.done&limit=1000');
+        revenue = (rows || []).reduce((s, r) => s + (Number(r.subtotal) || 0) + (Number(r.shipping_amount) || 0), 0);
+      } catch (e) { }
+      let top = [];
+      try {
+        const rows = await api('/rest/v1/order_items?select=product_name,qty,line_total&limit=1000');
+        const agg = {};
+        (rows || []).forEach(r => { const k = r.product_name || '—'; agg[k] = agg[k] || { qty: 0, val: 0 }; agg[k].qty += Number(r.qty) || 0; agg[k].val += Number(r.line_total) || 0; });
+        top = Object.keys(agg).map(k => ({ k, qty: agg[k].qty, val: agg[k].val })).sort((a, b) => b.val - a.val).slice(0, 10);
+      } catch (e) { }
+      let sources = [];
+      try { sources = await rpc('admin_customer_sources'); } catch (e) { sources = []; }
+
+      el.innerHTML = `<div class="cards">
+        <div class="card"><div class="k">إجمالي الطلبات</div><div class="v">${total == null ? '—' : money(total)}</div><div class="n">${total === 0 ? 'القاعدة فاضية — مش عطل' : ''}</div></div>
+        <div class="card"><div class="k">طلبات مكتملة (تم التسليم)</div><div class="v">${doneCount == null ? '—' : money(doneCount)}</div></div>
+        <div class="card"><div class="k">قيمة المسلّم (بنود + شحن)</div><div class="v">${revenue == null ? '—' : money(revenue) + ' ج.م'}</div><div class="n">${revenue != null ? 'أول 1000 طلب مسلّم' : ''}</div></div>
+      </div>
+      <div class="panel" style="margin-bottom:18px"><div class="bar"><b>توزيع الحالات</b></div>
+        <table><thead><tr><th>الحالة</th><th>عدد</th></tr></thead><tbody>${statuses.map(s => `<tr><td>${stPill(s)}</td><td class="num">${counts[s] == null ? '—' : money(counts[s])}</td></tr>`).join('')}</tbody></table></div>
+      <div class="panel" style="margin-bottom:18px"><div class="bar"><b>أعلى المنتجات (بإجمالي البنود)</b></div>
+        ${top.length ? `<table><thead><tr><th>المنتج</th><th>كمية</th><th>قيمة</th></tr></thead><tbody>${top.map(t => `<tr><td>${esc(t.k)}</td><td class="num">${money(t.qty)}</td><td class="num">${money(t.val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">مفيش بنود كفاية</div>'}</div>
+      <div class="panel"><div class="bar"><b>مصادر العملاء</b></div>
+        ${sources && sources.length ? `<table><thead><tr><th>المصدر</th><th>عدد</th></tr></thead><tbody>${sources.map(s => `<tr><td>${esc(s.source || s.name || '')}</td><td class="num">${money(s.count || s.n || 0)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">مفيش بيانات مصادر</div>'}</div>`;
+    } catch (e) { showErr(el, e); }
+  }
+};

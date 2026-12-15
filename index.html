@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة إدارة ShowMasr</title>
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+
+<!-- login -->
+<div id="login" class="login-wrap">
+  <div class="login-card">
+    <div class="brandmark">
+      <div class="dot">S</div>
+      <div><b>لوحة إدارة ShowMasr</b><span>نسخة الويب — نفس حساب تطبيق الإدارة</span></div>
+    </div>
+    <h1>تسجيل الدخول</h1>
+    <p class="sub">الإيميل أو اسم المستخدم أو رقم الموبايل + الباسورد</p>
+    <form id="loginForm" autocomplete="on">
+      <label for="ident">الإيميل / اسم المستخدم</label>
+      <input id="ident" name="ident" type="text" autocomplete="username" required>
+      <label for="pw">الباسورد</label>
+      <input id="pw" name="pw" type="password" autocomplete="current-password" required>
+      <button id="loginBtn" type="submit">دخول</button>
+    </form>
+    <div id="loginErr" class="login-err"></div>
+  </div>
+</div>
+
+<!-- app -->
+<div id="app" class="shell hide">
+  <aside class="side">
+    <div class="top"><b>ShowMasr</b><span>لوحة الإدارة — ويب</span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="who" id="who"></div>
+  </aside>
+  <main class="main">
+    <header class="head">
+      <h2 id="pageTitle">لوحة المعلومات</h2>
+      <div class="sp"></div>
+      <div class="search" id="headSearch"></div>
+      <button class="btn sm" id="refreshBtn" title="تحديث">تحديث</button>
+    </header>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+<script src="core.js?v=1"></script>
+<script src="catalog.js?v=1"></script>
+<script src="catalog2.js?v=1"></script>
+<script src="ops.js?v=1"></script>
+</body>
+</html>

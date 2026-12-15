@@ -1,0 +1,216 @@
+/* ShowMasr admin panel — categories, product groups, ads, platforms */
+
+/* ---------- shared: simple table view helper ---------- */
+function simpleTable(el, opts) {
+  el.innerHTML = `<div class="panel"><div class="bar"><b>${esc(opts.title)}</b><div class="sp"></div><button class="btn primary" id="addBtn">${esc(opts.addLabel || '+ جديد')}</button></div><div id="tbl"></div></div>`;
+  $('#addBtn').onclick = () => opts.onAdd();
+  return { load: () => opts.load($('#tbl')) };
+}
+
+/* ---------- categories ---------- */
+VIEWS.categories = {
+  title: 'الأقسام والفئات',
+  async render(el) {
+    el.innerHTML = `<div id="cats"></div><div id="groups" style="margin-top:20px"></div>`;
+    /* categories */
+    const c = simpleTable($('#cats'), {
+      title: 'الأقسام الرئيسية', addLabel: '+ قسم',
+      load: async (box) => {
+        box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+        try {
+          const rows = await api('/rest/v1/categories?select=*&order=sort.asc');
+          box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>الكود</th><th>ترتيب</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
+            rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="mono">${esc(r.id)}</td><td class="num">${r.sort == null ? '' : r.sort}</td>
+              <td>${r.visible ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</td>
+              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
+            : '<div class="empty">مفيش أقسام</div>';
+          box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => catEdit(rows.find(x => x.id === b.getAttribute('data-e'))));
+        } catch (e) { showErr(box, e); }
+      },
+      onAdd: () => catEdit(null)
+    });
+    function catEdit(row) {
+      const m = modal({ title: row ? 'تعديل قسم' : 'قسم جديد' });
+      m.body.innerHTML = `<div class="grid2">
+        <div class="field"><label>الاسم *</label><input id="c_name" value="${esc(row ? row.name : '')}"></div>
+        <div class="field"><label>الكود (id) *</label><input id="c_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''}></div>
+        <div class="field"><label>الترتيب</label><input id="c_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
+        <div class="field"><label>صورة القسم</label><input id="c_img" value="${esc(row && row.image_url ? row.image_url : '')}" dir="ltr"></div>
+      </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
+      const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
+      b.onclick = async () => {
+        try {
+          const body = { name: $('#c_name').value.trim(), sort: Number($('#c_sort').value) || 0, visible: $('#c_vis').checked, image_url: $('#c_img').value.trim() || null };
+          if (!body.name) throw new Error('الاسم مطلوب');
+          if (row) await api('/rest/v1/categories?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
+          else { body.id = $('#c_id').value.trim() || body.name; await api('/rest/v1/categories', { method: 'POST', body, prefer: 'return=minimal' }); }
+          m.close(); toast('اتحفظ', 'ok'); CATS.list = []; c.load(); g.load();
+        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      };
+      m.foot.prepend(b);
+    }
+    c.load();
+
+    /* groups */
+    const g = simpleTable($('#groups'), {
+      title: 'الفئات الفرعية (المجلدات)', addLabel: '+ فئة',
+      load: async (box) => {
+        box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+        try {
+          const [rows, cats] = await Promise.all([
+            api('/rest/v1/product_groups?select=*&order=cat.asc,sort.asc'),
+            api('/rest/v1/categories?select=id,name&order=sort.asc')
+          ]);
+          box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>القسم</th><th>ترتيب</th><th>مفعّل</th><th></th></tr></thead><tbody>` +
+            rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted mono">${esc(r.id)}</div></td><td>${esc(r.cat || '')}</td>
+              <td class="num">${r.sort == null ? '' : r.sort}</td>
+              <td>${r.active ? '<span class="pill ok">مفعّل</span>' : '<span class="pill">مخفي</span>'}</td>
+              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
+            : '<div class="empty">مفيش فئات</div>';
+          box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => grpEdit(rows.find(x => x.id === b.getAttribute('data-e')), cats));
+        } catch (e) { showErr(box, e); }
+      },
+      onAdd: async () => grpEdit(null, await api('/rest/v1/categories?select=id,name&order=sort.asc'))
+    });
+    function grpEdit(row, cats) {
+      const m = modal({ title: row ? 'تعديل فئة' : 'فئة جديدة' });
+      m.body.innerHTML = `<div class="grid2">
+        <div class="field"><label>الاسم *</label><input id="g_name" value="${esc(row ? row.name : '')}"></div>
+        <div class="field"><label>الكود (id)</label><input id="g_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''} placeholder="g-..."></div>
+        <div class="field"><label>القسم</label><select id="g_cat">${cats.map(x => `<option value="${esc(x.id)}" ${row && row.cat === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>الترتيب</label><input id="g_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
+        <div class="field"><label>صورة الفئة</label><input id="g_img" value="${esc(row && row.image_url ? row.image_url : '')}" dir="ltr"></div>
+      </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="g_act" ${!row || row.active ? 'checked' : ''}> مفعّل</label>`;
+      const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
+      b.onclick = async () => {
+        try {
+          const body = { name: $('#g_name').value.trim(), cat: $('#g_cat').value, sort: Number($('#g_sort').value) || 0, active: $('#g_act').checked, image_url: $('#g_img').value.trim() || null };
+          if (!body.name) throw new Error('الاسم مطلوب');
+          if (row) await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
+          else { body.id = $('#g_id').value.trim() || ('g-' + Date.now().toString(36)); await api('/rest/v1/product_groups', { method: 'POST', body, prefer: 'return=minimal' }); }
+          m.close(); toast('اتحفظ', 'ok'); CATS.groups = []; g.load();
+        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      };
+      m.foot.prepend(b);
+    }
+    g.load();
+  }
+};
+
+/* ---------- ads ---------- */
+VIEWS.ads = {
+  title: 'الإعلانات',
+  async render(el) {
+    const v = simpleTable(el, {
+      title: 'إعلانات البانر (نفس الإعلانات في الموقع والتطبيق)', addLabel: '+ إعلان',
+      load: async (box) => {
+        box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+        try {
+          const rows = await api('/rest/v1/ads?select=*&order=sort.asc');
+          box.innerHTML = rows.length ? `<table><thead><tr><th></th><th>العنوان</th><th>الحالة</th><th>مدة</th><th>ترتيب</th><th>يبدأ</th><th>ينتهي</th><th></th></tr></thead><tbody>` +
+            rows.map(r => `<tr>
+              <td>${r.site_media_path ? `<img class="thumb" src="${BUCKET_ADS + encodeURIComponent(r.site_media_path)}" alt="">` : '<span class="thumb ph">—</span>'}</td>
+              <td><b>${esc(r.title || '')}</b><div class="muted mono">${esc(r.id)}</div></td>
+              <td>${r.archived_at ? '<span class="pill">مؤرشف</span>' : (r.status === 'live' ? '<span class="pill ok">لايف</span>' : `<span class="pill warn">${esc(r.status || '')}</span>`)}</td>
+              <td class="num">${r.duration_seconds || ''}</td><td class="num">${r.sort == null ? '' : r.sort}</td>
+              <td class="nowrap">${dOnly(r.starts_at)}</td><td class="nowrap">${dOnly(r.ends_at)}</td>
+              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
+            : '<div class="empty">مفيش إعلانات</div>';
+          box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => adEdit(rows.find(x => x.id === b.getAttribute('data-e'))));
+        } catch (e) { showErr(box, e); }
+      },
+      onAdd: () => adEdit(null)
+    });
+    function adEdit(row) {
+      const m = modal({ title: row ? 'تعديل إعلان' : 'إعلان جديد', wide: true });
+      const t = (s) => s ? String(s).slice(0, 16) : '';
+      m.body.innerHTML = `<div class="grid2">
+        <div class="field"><label>العنوان</label><input id="a_title" value="${esc(row ? row.title || '' : '')}"></div>
+        <div class="field"><label>الكود (id)</label><input id="a_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''}></div>
+        <div class="field"><label>ملف إعلان التطبيق</label><input id="a_media" value="${esc(row ? row.media_path || '' : '')}" dir="ltr"></div>
+        <div class="field"><label>نوعه</label><input id="a_kind" value="${esc(row ? row.media_kind || 'image' : 'image')}" list="mkList"><datalist id="mkList"><option value="image"><option value="video"></datalist></div>
+        <div class="field"><label>ملف إعلان الموقع</label><input id="a_smedia" value="${esc(row ? row.site_media_path || '' : '')}" dir="ltr"></div>
+        <div class="field"><label>نوعه (الموقع)</label><input id="a_skind" value="${esc(row ? row.site_media_kind || 'image' : 'image')}" list="mkList"></div>
+        <div class="field"><label>صورة الغلاف (poster)</label><input id="a_poster" value="${esc(row ? row.poster_path || '' : '')}" dir="ltr"></div>
+        <div class="field"><label>المدة (ثانية)</label><input id="a_dur" type="number" value="${row && row.duration_seconds != null ? row.duration_seconds : 5}"></div>
+        <div class="field"><label>الحالة</label><select id="a_status">${['live', 'paused', 'draft', 'archived'].map(s => `<option value="${s}" ${row && row.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+        <div class="field"><label>الترتيب</label><input id="a_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
+        <div class="field"><label>يبدأ (تاريخ/وقت)</label><input id="a_start" type="datetime-local" value="${esc(t(row && row.starts_at))}"></div>
+        <div class="field"><label>ينتهي</label><input id="a_end" type="datetime-local" value="${esc(t(row && row.ends_at))}"></div>
+        <div class="field"><label>نوع الضغط</label><input id="a_click" value="${esc(row ? row.click_kind || 'none' : 'none')}" list="ckList"><datalist id="ckList"><option value="none"><option value="product"><option value="category"><option value="url"><option value="app"></datalist></div>
+        <div class="field"><label>قيمة الضغط</label><input id="a_clickv" value="${esc(row ? row.click_value || '' : '')}"></div>
+      </div>`;
+      const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
+      b.onclick = async () => {
+        try {
+          const dv = (id) => { const v = $(id).value; return v ? new Date(v).toISOString() : null; };
+          const body = {
+            title: $('#a_title').value.trim() || null, media_path: $('#a_media').value.trim() || null, media_kind: $('#a_kind').value.trim() || 'image',
+            site_media_path: $('#a_smedia').value.trim() || null, site_media_kind: $('#a_skind').value.trim() || 'image',
+            poster_path: $('#a_poster').value.trim() || null, duration_seconds: Number($('#a_dur').value) || 5,
+            status: $('#a_status').value, sort: Number($('#a_sort').value) || 0, starts_at: dv('#a_start'), ends_at: dv('#a_end'),
+            click_kind: $('#a_click').value.trim() || 'none', click_value: $('#a_clickv').value.trim() || null
+          };
+          if (row) await api('/rest/v1/ads?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
+          else { body.id = $('#a_id').value.trim() || ('ad' + Date.now().toString(36)); await api('/rest/v1/ads', { method: 'POST', body, prefer: 'return=minimal' }); }
+          m.close(); toast('اتحفظ', 'ok'); v.load();
+        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      };
+      const del = document.createElement('button'); del.className = 'btn danger'; del.textContent = 'أرشفة';
+      del.onclick = () => confirmBox('أرشفة الإعلان؟ (يتشال من العرض لكن يفضل في السجل)', async () => {
+        try { await api('/rest/v1/ads?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { archived_at: new Date().toISOString(), status: 'archived' }, prefer: 'return=minimal' }); m.close(); toast('اتأرشف', 'ok'); v.load(); }
+        catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      }, 'أرشفة');
+      m.foot.prepend(b);
+      if (row) m.foot.prepend(del);
+    }
+    v.load();
+  }
+};
+
+/* ---------- platforms ---------- */
+VIEWS.platforms = {
+  title: 'المنصات',
+  async render(el) {
+    const v = simpleTable(el, {
+      title: 'منصات التواصل الظاهرة في الموقع والتطبيق', addLabel: '+ منصة',
+      load: async (box) => {
+        box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+        try {
+          const rows = await api('/rest/v1/platforms?select=*&order=sort.asc');
+          box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>الأيقونة</th><th>الرابط</th><th>ترتيب</th><th>ظاهرة</th><th></th></tr></thead><tbody>` +
+            rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted mono">${esc(r.id)}</div></td><td class="mono">${esc(r.icon || '')}</td>
+              <td class="mono" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.url || '')}</td>
+              <td class="num">${r.sort == null ? '' : r.sort}</td>
+              <td>${r.visible ? '<span class="pill ok">ظاهرة</span>' : '<span class="pill">مخفية</span>'}</td>
+              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
+            : '<div class="empty">مفيش منصات</div>';
+          box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => platEdit(rows.find(x => x.id === b.getAttribute('data-e'))));
+        } catch (e) { showErr(box, e); }
+      },
+      onAdd: () => platEdit(null)
+    });
+    function platEdit(row) {
+      const m = modal({ title: row ? 'تعديل منصة' : 'منصة جديدة' });
+      m.body.innerHTML = `<div class="grid2">
+        <div class="field"><label>الاسم *</label><input id="pl_name" value="${esc(row ? row.name : '')}"></div>
+        <div class="field"><label>الكود (id) *</label><input id="pl_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''}></div>
+        <div class="field"><label>الأيقونة</label><input id="pl_icon" value="${esc(row ? row.icon || '' : '')}" placeholder="facebook / instagram / tiktok / youtube"></div>
+        <div class="field"><label>الترتيب</label><input id="pl_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
+        <div class="field" style="grid-column:1/-1"><label>الرابط</label><input id="pl_url" dir="ltr" value="${esc(row ? row.url || '' : '')}"></div>
+      </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="pl_vis" ${!row || row.visible ? 'checked' : ''}> ظاهرة</label>`;
+      const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
+      b.onclick = async () => {
+        try {
+          const body = { name: $('#pl_name').value.trim(), icon: $('#pl_icon').value.trim() || null, url: $('#pl_url').value.trim() || null, sort: Number($('#pl_sort').value) || 0, visible: $('#pl_vis').checked };
+          if (!body.name) throw new Error('الاسم مطلوب');
+          if (row) await api('/rest/v1/platforms?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
+          else { body.id = $('#pl_id').value.trim() || ('pf-' + Date.now().toString(36)); await api('/rest/v1/platforms', { method: 'POST', body, prefer: 'return=minimal' }); }
+          m.close(); toast('اتحفظ', 'ok'); v.load();
+        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      };
+      m.foot.prepend(b);
+    }
+    v.load();
+  }
+};

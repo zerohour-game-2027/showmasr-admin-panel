@@ -1,0 +1,237 @@
+/* ShowMasr admin panel — core: auth, api, shell, router, dashboard */
+const SB = 'https://lxurfcqzxcszkodlatls.supabase.co';
+const KEY = 'sb_publishable_pRIdHqwCRDPJC40oVQmKSA_w5eqfly6';
+const SKEY = 'sm_admin_panel_sess_v1';
+const BUCKET_IMAGES = SB + '/storage/v1/object/public/product-images/';
+const BUCKET_ADS = SB + '/storage/v1/object/public/ads/';
+
+const S = { sess: null, profile: null, perms: [], role: null, page: '', query: {} };
+
+/* ---------- tiny helpers ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const dt = (s) => { if (!s) return '—'; const d = new Date(s); if (isNaN(d)) return '—'; return d.toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }); };
+const dOnly = (s) => { if (!s) return '—'; const d = new Date(s); return isNaN(d) ? '—' : d.toLocaleDateString('ar-EG'); };
+function toast(msg, kind) {
+  const d = document.createElement('div');
+  d.className = 'toast ' + (kind || '');
+  d.textContent = msg;
+  $('#toasts').appendChild(d);
+  setTimeout(() => d.remove(), 4200);
+}
+function loadSess() { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
+function saveSess(j) {
+  const s = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: j.user };
+  localStorage.setItem(SKEY, JSON.stringify(s)); S.sess = s; return s;
+}
+function clearSess() { localStorage.removeItem(SKEY); S.sess = null; S.profile = null; S.perms = []; }
+
+/* ---------- api ---------- */
+async function api(path, opt) {
+  opt = opt || {};
+  let s = S.sess;
+  if (s && s.expires_at && s.expires_at - 60 < Math.floor(Date.now() / 1000) && s.refresh_token) {
+    try {
+      const r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: s.refresh_token })
+      });
+      if (r.ok) saveSess(await r.json()); else throw new Error('refresh failed');
+    } catch (e) { clearSess(); showLogin('انتهت الجلسة، سجّل الدخول تاني'); throw new Error('انتهت الجلسة'); }
+  }
+  const h = { apikey: KEY, 'Content-Type': 'application/json' };
+  if (S.sess && S.sess.access_token) h.Authorization = 'Bearer ' + S.sess.access_token;
+  if (opt.prefer) h.Prefer = opt.prefer;
+  if (opt.headers) Object.assign(h, opt.headers);
+  const r = await fetch(SB + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  const txt = await r.text();
+  let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = txt; }
+  if (!r.ok) {
+    const msg = (j && (j.message || j.msg || j.error_description || j.hint || j.error)) || ('HTTP ' + r.status);
+    const err = new Error(msg); err.status = r.status; err.body = j; throw err;
+  }
+  if (opt.count) return { rows: j || [], total: Number((r.headers.get('content-range') || '').split('/')[1] || 0) };
+  return j;
+}
+const rpc = (fn, args) => api('/rest/v1/rpc/' + fn, { method: 'POST', body: args || {} });
+
+/* ---------- auth ---------- */
+async function signIn(ident, pw) {
+  let email = ident.trim();
+  if (email.indexOf('@') < 0) {
+    try { const r = await rpc('resolve_login', { ident: email }); email = (typeof r === 'string' ? r : (r && (r.email || r.resolve_login)) || email); } catch (e) { /* fall through with raw ident */ }
+  }
+  const r = await fetch(SB + '/auth/v1/token?grant_type=password', {
+    method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email, password: pw })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || 'بيانات الدخول غلط');
+  saveSess(j);
+  await loadProfile();
+}
+async function loadProfile() {
+  const uid = S.sess && S.sess.user && S.sess.user.id;
+  let rows = [];
+  try { rows = await api('/rest/v1/profiles?select=id,email,name,phone,role,permissions&id=eq.' + encodeURIComponent(uid)); } catch (e) { }
+  const p = (rows && rows[0]) || {};
+  S.profile = p;
+  S.role = p.role || null;
+  S.perms = Array.isArray(p.permissions) ? p.permissions.slice() : [];
+  if (!p.id) { // fall back to jwt email when profiles is not readable
+    S.profile = { email: (S.sess.user && S.sess.user.email) || '', name: '', role: null };
+  }
+}
+function can(perm) {
+  if (S.role === 'owner') return true;
+  if (!S.perms.length) return false;
+  return S.perms.indexOf(perm) >= 0;
+}
+function isStaff() { return S.role === 'owner' || ['manager', 'shipping', 'ops', 'viewer'].indexOf(S.role) >= 0 || S.perms.length > 0; }
+
+/* ---------- nav ---------- */
+const NAV = [
+  { id: 'dashboard', label: 'لوحة المعلومات', ico: '▦', perm: null },
+  { id: 'products', label: 'المنتجات', ico: '▤', perm: 'products_edit' },
+  { id: 'categories', label: 'الأقسام والفئات', ico: '⌸', perm: 'products_edit' },
+  { id: 'ads', label: 'الإعلانات', ico: '◧', perm: 'products_edit' },
+  { id: 'platforms', label: 'المنصات', ico: '◎', perm: 'products_edit' },
+  { id: 'orders', label: 'الطلبات', ico: '☰', perm: 'orders_view' },
+  { id: 'support', label: 'الدعم', ico: '✉', perm: 'support_reply' },
+  { id: 'reports', label: 'التقارير', ico: '↗', perm: 'orders_view' }
+];
+function renderNav() {
+  const nav = $('#nav');
+  nav.innerHTML = NAV.filter(n => !n.perm || can(n.perm)).map(n =>
+    `<a href="#/${n.id}" data-p="${n.id}" class="${S.page === n.id ? 'on' : ''}"><span class="ico">${n.ico}</span>${esc(n.label)}</a>`).join('');
+  const p = S.profile || {};
+  $('#who').innerHTML = `<b>${esc(p.name || p.email || 'موظف')}</b>
+    <span class="muted" style="color:#8b95a3">${esc(p.role || '')} ${S.perms.length ? '· ' + S.perms.length + ' صلاحية' : ''}</span>
+    <button id="logoutBtn">خروج</button>`;
+  $('#logoutBtn').onclick = doLogout;
+}
+async function doLogout() {
+  try { await api('/auth/v1/logout', { method: 'POST' }); } catch (e) { }
+  clearSess(); showLogin('');
+}
+
+/* ---------- shell ---------- */
+function showLogin(err) {
+  $('#app').classList.add('hide'); $('#login').classList.remove('hide');
+  $('#loginErr').textContent = err || '';
+}
+function showApp() {
+  $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+  renderNav(); route();
+}
+function setTitle(t) { $('#pageTitle').textContent = t; }
+
+/* ---------- modal ---------- */
+function modal(opts) {
+  const root = $('#modalRoot');
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal ${opts.wide ? 'wide' : ''}" role="dialog" aria-modal="true">
+    <div class="mh"><b>${esc(opts.title || '')}</b><div class="sp"></div><button class="x" aria-label="إغلاق">×</button></div>
+    <div class="mb"></div>${opts.footer === false ? '' : '<div class="mf"><div class="sp"></div></div>'}</div>`;
+  root.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelector('.x').onclick = close;
+  bg.addEventListener('mousedown', e => { if (e.target === bg) close(); });
+  const box = bg.querySelector('.mb');
+  const foot = bg.querySelector('.mf');
+  return { bg, body: box, foot, close };
+}
+function confirmBox(msg, onYes, yesLabel) {
+  const m = modal({ title: 'تأكيد' });
+  m.body.innerHTML = `<p style="margin:0">${esc(msg)}</p>`;
+  const b = document.createElement('button');
+  b.className = 'btn primary'; b.textContent = yesLabel || 'تأكيد';
+  b.onclick = async () => { m.close(); await onYes(); };
+  const c = document.createElement('button'); c.className = 'btn'; c.textContent = 'إلغاء'; c.onclick = m.close;
+  m.foot.prepend(b); m.foot.prepend(c);
+}
+
+/* ---------- router ---------- */
+const VIEWS = {};
+function route() {
+  const h = (location.hash || '#/dashboard').replace(/^#\//, '');
+  const [page, qs] = h.split('?');
+  const id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
+  S.page = id; S.query = {};
+  if (qs) qs.split('&').forEach(kv => { const [k, v] = kv.split('='); S.query[decodeURIComponent(k)] = decodeURIComponent(v || ''); });
+  renderNav();
+  $('#headSearch').innerHTML = '';
+  const view = VIEWS[id];
+  setTitle(view.title || '');
+  $('#content').innerHTML = '<div class="empty">جاري التحميل…</div>';
+  view.render($('#content')).catch(e => showErr($('#content'), e));
+}
+function showErr(el, e) {
+  el.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e && e.message ? e.message : e)}
+${e && e.status === 403 ? '\n(الصلاحية ناقصة لهذا الحساب)' : ''}
+${e && e.status === 401 ? '\n(الجلسة محتاجة تسجيل دخول تاني)' : ''}</div>`;
+}
+function nav(page) { location.hash = '#/' + page; }
+
+/* ---------- dashboard ---------- */
+VIEWS.dashboard = {
+  title: 'لوحة المعلومات',
+  async render(el) {
+    const out = [];
+    const cards = [];
+    async function cnt(path) { try { const r = await api(path, { count: true }); return r.total; } catch (e) { return null; } }
+    const [prodCount, activeCount, adsLive, platVis] = await Promise.all([
+      cnt('/rest/v1/products?select=id'), cnt('/rest/v1/products?select=id&active=eq.true'),
+      cnt('/rest/v1/ads?select=id&status=eq.live'), cnt('/rest/v1/platforms?select=id&visible=eq.true')
+    ]);
+    cards.push(['المنتجات', prodCount, (activeCount == null ? '' : activeCount + ' مفعّل')]);
+    cards.push(['إعلانات لايف', adsLive, '']);
+    cards.push(['منصات ظاهرة', platVis, '']);
+    if (can('orders_view')) {
+      const [oAll, oNew, oProg, oReady] = await Promise.all([
+        cnt('/rest/v1/orders?select=id'), cnt('/rest/v1/orders?select=id&status=eq.sent'),
+        cnt('/rest/v1/orders?select=id&status=eq.progress'), cnt('/rest/v1/orders?select=id&status=eq.ready')
+      ]);
+      cards.push(['الطلبات', oAll, oNew == null ? '' : oNew + ' جديد · ' + (oProg || 0) + ' تحت التنفيذ · ' + (oReady || 0) + ' جاهز']);
+    }
+    if (can('support_reply') || can('support_initiate')) {
+      const s = await cnt('/rest/v1/sm_support_sessions?select=id&closed_at=is.null');
+      cards.push(['دعم مفتوح', s, '']);
+    }
+    out.push('<div class="cards">' + cards.map(c => `<div class="card"><div class="k">${esc(c[0])}</div><div class="v">${c[1] == null ? '—' : money(c[1])}</div><div class="n">${esc(c[2] || '')}</div></div>`).join('') + '</div>');
+
+    out.push(`<div class="panel"><div class="bar"><b>آخر المنتجات</b><div class="sp"></div><a class="btn sm" href="#/products">كل المنتجات</a></div><div id="dashRecent"></div></div>`);
+    el.innerHTML = out.join('');
+    try {
+      const rows = await api('/rest/v1/products?select=id,name,cat,active,images,sort,created_at&order=created_at.desc&limit=6');
+      $('#dashRecent').innerHTML = rows.length ? `<table><thead><tr><th>المنتج</th><th>القسم</th><th>الحالة</th><th>أُضيف</th></tr></thead><tbody>` +
+        rows.map(p => `<tr><td><div style="display:flex;gap:8px;align-items:center">${p.images && p.images[0] ? `<img class="thumb" src="${BUCKET_IMAGES + encodeURIComponent(p.images[0])}" alt="">` : '<span class="thumb ph">—</span>'}<span>${esc(p.name)}</span></div></td><td>${esc(p.cat || '')}</td><td>${p.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</td><td class="nowrap">${dOnly(p.created_at)}</td></tr>`).join('') + '</tbody></table>'
+        : '<div class="empty">مفيش منتجات</div>';
+    } catch (e) { $('#dashRecent').innerHTML = `<div class="err-box">${esc(e.message)}</div>`; }
+  }
+};
+
+/* ---------- boot ---------- */
+document.addEventListener('DOMContentLoaded', async () => {
+  $('#loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#loginBtn'); btn.disabled = true; $('#loginErr').textContent = '';
+    try {
+      await signIn($('#ident').value, $('#pw').value);
+      if (!isStaff()) { clearSess(); showLogin('الحساب ده مش حساب موظف في شومصر.'); return; }
+      showApp();
+    } catch (err) { $('#loginErr').textContent = err.message || 'فشل الدخول'; }
+    finally { btn.disabled = false; }
+  });
+  $('#refreshBtn').onclick = () => route();
+  window.addEventListener('hashchange', route);
+  const s = loadSess();
+  if (s && s.access_token) {
+    S.sess = s;
+    try { await loadProfile(); if (isStaff()) { showApp(); return; } } catch (e) { }
+    clearSess();
+  }
+  showLogin('');
+});
