@@ -133,8 +133,9 @@ td.num{font-variant-numeric:tabular-nums}
 @media (max-width:900px){
   .shell{flex-direction:column}
   .side{width:100%;flex:none;height:auto;position:static}
-  .nav{flex-direction:row;overflow-x:auto;padding:8px}
-  .nav a{white-space:nowrap}
+  .nav{flex-direction:row;flex-wrap:wrap;overflow:visible;padding:8px;gap:4px}
+  .nav a{white-space:nowrap;flex:0 0 auto;padding:7px 10px}
+  .side .who span{display:none}
   .side .who{display:flex;align-items:center;gap:10px;padding:10px 12px}
   .side .who button{margin:0}
   .head .search input{min-width:0;width:100%}
