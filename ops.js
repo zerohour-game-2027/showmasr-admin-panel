@@ -206,6 +206,14 @@ async function supportOpen(userId, sessionId) {
 }
 
 /* ---------- reports ---------- */
+const STAT_LABELS = [
+  ['orders_total', 'إجمالي الطلبات'], ['orders_today', 'طلبات النهاردة'], ['orders_month', 'طلبات الشهر'],
+  ['orders_new', 'طلبات جديدة'], ['orders_progress', 'تحت التنفيذ'], ['orders_ready', 'جاهزة'],
+  ['orders_done', 'تم التسليم'], ['orders_canceled', 'ملغية'], ['quotes_pending', 'بانتظار تسعير'],
+  ['gmv_month', 'قيمة الشهر (ج.م)'], ['paid_month', 'مدفوع الشهر (ج.م)'],
+  ['products', 'منتجات ظاهرة'], ['categories', 'أقسام'], ['customers', 'عملاء'],
+  ['support_unread', 'رسائل دعم غير مقروءة']
+];
 VIEWS.reports = {
   title: 'التقارير',
   async render(el) {
@@ -237,8 +245,11 @@ VIEWS.reports = {
         <table><thead><tr><th>الحالة</th><th>عدد</th></tr></thead><tbody>${statuses.map(s => `<tr><td>${stPill(s)}</td><td class="num">${money(counts[s])}</td></tr>`).join('')}</tbody></table></div>
       <div class="panel" style="margin-bottom:18px"><div class="bar"><b>أعلى المنتجات (بإجمالي البنود)</b></div>
         ${top.length ? `<table><thead><tr><th>المنتج</th><th>كمية</th><th>قيمة</th></tr></thead><tbody>${top.map(t => `<tr><td>${esc(t.k)}</td><td class="num">${money(t.qty)}</td><td class="num">${money(t.val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">مفيش بنود كفاية</div>'}</div>
-      ${stats ? `<div class="panel" style="margin-bottom:18px"><div class="bar"><b>إحصائيات من الداتابيز (sm_admin_stats)</b></div>
-        <table><tbody>${Object.keys(stats).map(k => { const v = stats[k]; return `<tr><td class="mono">${esc(k)}</td><td class="num">${typeof v === 'object' ? esc(JSON.stringify(v)) : esc(String(v))}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+      ${stats ? `<div class="panel" style="margin-bottom:18px"><div class="bar"><b>إحصائيات من الداتابيز</b><div class="sp"></div><span class="muted" style="font-size:12px">sm_admin_stats</span></div>
+        <table><tbody>${STAT_LABELS.filter(x => stats[x[0]] !== undefined).concat(Object.keys(stats).filter(k => !STAT_LABELS.some(x => x[0] === k)).map(k => [k, k])).map(x => {
+          const v = stats[x[0]];
+          return `<tr><td>${esc(x[1])}</td><td class="num">${typeof v === 'object' ? esc(JSON.stringify(v)) : esc(String(v))}</td></tr>`;
+        }).join('')}</tbody></table></div>` : ''}
       <div class="panel"><div class="bar"><b>مصادر العملاء</b></div>
         ${sources && sources.length ? `<table><thead><tr><th>المصدر</th><th>عدد</th></tr></thead><tbody>${sources.map(s => `<tr><td>${esc(s.source || s.name || '')}</td><td class="num">${money(s.count || s.n || 0)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">مفيش بيانات مصادر</div>'}</div>`;
     } catch (e) { showErr(el, e); }
