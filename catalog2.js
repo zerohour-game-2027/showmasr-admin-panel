@@ -2,9 +2,10 @@
 
 /* ---------- shared: simple table view helper ---------- */
 function simpleTable(el, opts) {
-  el.innerHTML = `<div class="panel"><div class="bar"><b>${esc(opts.title)}</b><div class="sp"></div><button class="btn primary" id="addBtn">${esc(opts.addLabel || '+ جديد')}</button></div><div id="tbl"></div></div>`;
-  $('#addBtn').onclick = () => opts.onAdd();
-  return { load: () => opts.load($('#tbl')) };
+  el.innerHTML = `<div class="panel"><div class="bar"><b>${esc(opts.title)}</b><div class="sp"></div><button class="btn primary" data-add>${esc(opts.addLabel || '+ جديد')}</button></div><div data-tbl></div></div>`;
+  el.querySelector('[data-add]').onclick = () => opts.onAdd();
+  const box = el.querySelector('[data-tbl]');
+  return { load: () => opts.load(box) };
 }
 
 /* ---------- categories ---------- */
