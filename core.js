@@ -214,8 +214,12 @@ VIEWS.dashboard = {
       cards.push(['الطلبات', oAll, oNew == null ? '' : oNew + ' جديد · ' + (oProg || 0) + ' تحت التنفيذ · ' + (oReady || 0) + ' جاهز']);
     }
     if (can('support_reply') || can('support_initiate')) {
-      const s = await cnt('/rest/v1/sm_support_sessions?select=id&closed_at=is.null');
-      cards.push(['دعم مفتوح', s, '']);
+      let open = null;
+      try {
+        const th = await rpc('admin_support_threads');
+        open = (th || []).filter(t => !t.closed_at).length;
+      } catch (e) { open = await cnt('/rest/v1/sm_support_sessions?select=id&closed_at=is.null'); }
+      cards.push(['دعم مفتوح', open, '']);
     }
     out.push('<div class="cards">' + cards.map(c => `<div class="card"><div class="k">${esc(c[0])}</div><div class="v">${c[1] == null ? '—' : money(c[1])}</div><div class="n">${esc(c[2] || '')}</div></div>`).join('') + '</div>');
 
