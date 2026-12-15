@@ -138,13 +138,17 @@ VIEWS.support = {
         threads = threads || [];
         const only = $('#sOpenOnly').checked;
         const rows = threads.filter(t => !only || !t.closed_at);
-        box.innerHTML = rows.length ? `<table><thead><tr><th>العميل</th><th>النوع</th><th>الحالة</th><th>آخر رسالة</th><th>غير مقروء</th><th>فتح</th></tr></thead><tbody>` +
+        box.innerHTML = rows.length ? `<table><thead><tr><th>العميل</th><th>النوع</th><th>الحالة</th><th>آخر رسالة</th><th>آخر وقت</th><th>غير مقروء</th><th>فتح</th></tr></thead><tbody>` +
           rows.map(t => {
-            const unread = t.unread_admin != null ? t.unread_admin : t.unread;
-            return `<tr><td><b>${esc(t.customer_name || custName(t.user_id))}</b><div class="muted mono">${esc(t.customer_no || '')}</div></td>
+            const unread = t.unread != null ? t.unread : (t.unread_admin != null ? t.unread_admin : 0);
+            const who = t.name || t.customer_name || custName(t.user_id);
+            const sub = [t.username, t.phone || t.customer_no].filter(Boolean).join(' · ');
+            const last = t.last_body || t.last_message || '';
+            return `<tr><td><b>${esc(who)}</b><div class="muted mono">${esc(sub)}</div></td>
               <td>${esc(t.kind || '')}</td>
               <td>${t.closed_at ? '<span class="pill">مقفول</span>' : '<span class="pill ok">مفتوح</span>'}${t.solved ? ' <span class="pill info">محلول</span>' : ''}</td>
-              <td class="nowrap">${dt(t.last_message_at || t.last_at || t.opened_at)}</td>
+              <td style="max-width:320px"><div class="muted" style="font-size:12px">${esc(t.last_sender === 'admin' ? 'فريق شومصر' : (t.last_sender === 'customer' ? 'العميل' : ''))}</div>${esc(String(last).slice(0, 90))}</td>
+              <td class="nowrap">${dt(t.last_at || t.last_message_at || t.opened_at)}</td>
               <td class="num">${unread ? '<span class="pill bad">' + unread + '</span>' : ''}</td>
               <td class="row-actions"><button class="btn sm" data-t="${esc(t.user_id)}" data-s="${esc(t.id || '')}">فتح</button></td></tr>`;
           }).join('') + '</tbody></table>'
@@ -211,8 +215,10 @@ VIEWS.reports = {
         api('/rest/v1/orders?select=status,subtotal,shipping_amount&limit=1000').catch(() => []),
         api('/rest/v1/order_items?select=product_name,qty,line_total&limit=1000').catch(() => []),
         rpc('admin_customer_sources').catch(() => []),
-        api('/rest/v1/products?select=id', { count: true }).catch(() => ({ total: null }))
+        api('/rest/v1/products?select=id', { count: true }).catch(() => ({ total: null })),
+        rpc('sm_admin_stats').catch(() => null)
       ]);
+      const stats = res[4] || null;
       const orders = res[0] || [], items = res[1] || [], sources = res[2] || [], prodCount = res[3] && res[3].total;
       const statuses = Object.keys(STATUS);
       const counts = {}; statuses.forEach(s => counts[s] = 0);
@@ -231,6 +237,8 @@ VIEWS.reports = {
         <table><thead><tr><th>الحالة</th><th>عدد</th></tr></thead><tbody>${statuses.map(s => `<tr><td>${stPill(s)}</td><td class="num">${money(counts[s])}</td></tr>`).join('')}</tbody></table></div>
       <div class="panel" style="margin-bottom:18px"><div class="bar"><b>أعلى المنتجات (بإجمالي البنود)</b></div>
         ${top.length ? `<table><thead><tr><th>المنتج</th><th>كمية</th><th>قيمة</th></tr></thead><tbody>${top.map(t => `<tr><td>${esc(t.k)}</td><td class="num">${money(t.qty)}</td><td class="num">${money(t.val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">مفيش بنود كفاية</div>'}</div>
+      ${stats ? `<div class="panel" style="margin-bottom:18px"><div class="bar"><b>إحصائيات من الداتابيز (sm_admin_stats)</b></div>
+        <table><tbody>${Object.keys(stats).map(k => { const v = stats[k]; return `<tr><td class="mono">${esc(k)}</td><td class="num">${typeof v === 'object' ? esc(JSON.stringify(v)) : esc(String(v))}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
       <div class="panel"><div class="bar"><b>مصادر العملاء</b></div>
         ${sources && sources.length ? `<table><thead><tr><th>المصدر</th><th>عدد</th></tr></thead><tbody>${sources.map(s => `<tr><td>${esc(s.source || s.name || '')}</td><td class="num">${money(s.count || s.n || 0)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">مفيش بيانات مصادر</div>'}</div>`;
     } catch (e) { showErr(el, e); }
