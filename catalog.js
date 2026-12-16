@@ -19,56 +19,94 @@ function priceOf(p) {
   return v;
 }
 
+const PROD_FIXED_CATS = ['تغليف', 'طباعة', 'دعاية'];
+const FOLD_OPEN = {};
+
 VIEWS.products = {
   title: 'المنتجات',
   async render(el) {
-    await loadTaxonomy();
-    let page = 0, per = 25, q = S.query.q || '', cat = S.query.cat || '';
+    await loadTaxonomy(true);
+    let tab = 'list', q = S.query.q || '';
     el.innerHTML = `<div class="panel">
-      <div class="bar"><b>المنتجات</b>
-        <input id="pq" placeholder="بحث بالاسم" value="${esc(q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:200px">
-        <select id="pcat" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px">
-          <option value="">كل الأقسام</option>${CATS.list.map(c => `<option value="${esc(c.id)}" ${c.id === cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
-        </select>
+      <div class="bar">
+        <div class="seg" id="pseg">
+          <button data-tab="list" class="on">المنتجات</button>
+          <button data-tab="tax">الأقسام والفئات</button>
+        </div>
         <div class="sp"></div>
+        <input id="pq" placeholder="بحث بالاسم" value="${esc(q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:190px">
         <button class="btn primary" id="pnew">+ منتج جديد</button>
       </div>
-      <div id="plist"></div></div>`;
-    const listEl = $('#plist');
-    async function load() {
-      listEl.innerHTML = '<div class="empty">جاري التحميل…</div>';
-      const filters = ['select=id,name,cat,group_id,active,hot,sort,base,min_qty,qty_unit,images,pricing_mode,created_at,product_materials(prices,active)'];
-      if (q) filters.push('name=ilike.*' + encodeURIComponent(q) + '*');
-      if (cat) filters.push('cat=eq.' + encodeURIComponent(cat));
-      filters.push('order=sort.asc,created_at.desc');
-      filters.push('limit=' + per, 'offset=' + page * per);
-      try {
-        const r = await api('/rest/v1/products?' + filters.join('&'), { count: true });
-        const gname = (id) => (CATS.groups.find(g => g.id === id) || {}).name || '';
-        listEl.innerHTML = r.rows.length ? `<table><thead><tr><th></th><th>الاسم</th><th>القسم</th><th>الفئة</th><th>السعر</th><th>أقل كمية</th><th>ظاهر</th><th>ترتيب</th><th></th></tr></thead><tbody>` +
-          r.rows.map(p => `<tr>
-            <td>${p.images && p.images[0] ? `<img class="thumb" src="${imgUrl(p.images[0])}" alt="">` : '<span class="thumb ph">—</span>'}</td>
-            <td><b>${esc(p.name)}</b><div class="muted mono">${esc(p.id)}</div></td>
-            <td>${esc(p.cat || '')}</td><td>${esc(gname(p.group_id))}</td>
-            <td class="num">${money(priceOf(p))}</td><td class="num">${money(p.min_qty)} ${esc(p.qty_unit || '')}</td>
-            <td>${p.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</td>
-            <td class="num">${p.sort == null ? '' : p.sort}</td>
-            <td class="row-actions"><button class="btn sm" data-edit="${esc(p.id)}">تعديل</button></td></tr>`).join('') +
-          '</tbody></table>' + `<div class="pager"><span>${r.total} منتج · صفحة ${page + 1}</span><div class="sp"></div>
-            <button class="btn sm" id="pprev" ${page === 0 ? 'disabled' : ''}>السابق</button>
-            <button class="btn sm" id="pnext" ${(page + 1) * per >= r.total ? 'disabled' : ''}>التالي</button></div>`
-          : '<div class="empty">مفيش منتجات مطابقة</div>';
-        if ($('#pprev')) $('#pprev').onclick = () => { page--; load(); };
-        if ($('#pnext')) $('#pnext').onclick = () => { page++; load(); };
-        listEl.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => productEditor(b.getAttribute('data-edit')));
-      } catch (e) { showErr(listEl, e); }
-    }
-    $('#pq').oninput = () => { clearTimeout(window.__pqT); window.__pqT = setTimeout(() => { q = $('#pq').value.trim(); page = 0; load(); }, 350); };
-    $('#pcat').onchange = () => { cat = $('#pcat').value; page = 0; load(); };
+      <div id="ptab"></div></div>`;
+    const body = $('#ptab');
+    const paint = () => {
+      $('#pseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+      if (tab === 'tax') { VIEWS.categories.render(body); return; }
+      drawFolders(body, q);
+    };
+    $('#pseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; paint(); };
+    $('#pq').oninput = () => { clearTimeout(window.__pqT); window.__pqT = setTimeout(() => { q = $('#pq').value.trim(); if (tab === 'list') drawFolders(body, q); }, 350); };
     $('#pnew').onclick = () => productEditor(null);
-    load();
+    paint();
   }
 };
+
+/* نفس تقسيم لوحة التطبيق: فولدر لكل قسم، والمنتجات جواه، و«+ منتج في <القسم>» تحت */
+async function drawFolders(box, q) {
+  box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+  const f = ['select=id,name,cat,group_id,active,hot,sort,base,min_qty,qty_unit,images,product_materials(prices,active)'];
+  if (q) f.push('name=ilike.*' + encodeURIComponent(q) + '*');
+  f.push('order=sort.asc,created_at.desc', 'limit=1000');
+  let rows = [];
+  try { rows = await api('/rest/v1/products?' + f.join('&')); }
+  catch (e) { box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; return; }
+  const map = {}, order = [];
+  rows.forEach(p => { const c = (p.cat || '').trim() || 'من غير تصنيف'; if (!map[c]) { map[c] = []; order.push(c); } map[c].push(p); });
+  const fixed = PROD_FIXED_CATS.filter(c => map[c]);
+  const rest = order.filter(c => fixed.indexOf(c) < 0).sort((a, b) => String(a).localeCompare(String(b), 'ar'));
+  const cats = fixed.concat(rest);
+  if (!cats.length) { box.innerHTML = '<div class="empty">مفيش منتجات مطابقة</div>'; return; }
+  const gname = (id) => (CATS.groups.find(g => g.id === id) || {}).name || '';
+  box.innerHTML = cats.map(c => {
+    const list = map[c], on = list.filter(p => p.active).length;
+    const open = FOLD_OPEN[c] !== false;
+    return `<div class="fold${open ? ' open' : ''}" data-cat="${esc(c)}">
+      <div class="fold-h"><span class="fold-i">${icoFolder()}</span>
+        <span class="fold-m"><span class="fold-t">${esc(c)}</span><span class="fold-s">${list.length} منتج · ${on} ظاهر</span></span>
+        <span class="fold-a">${open ? '▴' : '▾'}</span></div>
+      ${open ? `<div class="fold-b"><table><thead><tr><th></th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>أقل كمية</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
+        list.map(p => `<tr>
+          <td>${p.images && p.images[0] ? `<img class="thumb" src="${imgUrl(p.images[0])}" alt="">` : '<span class="thumb ph">—</span>'}</td>
+          <td><b>${esc(p.name)}</b><div class="muted mono">${esc(p.id)}</div></td>
+          <td>${esc(gname(p.group_id))}</td>
+          <td class="num">${money(priceOf(p))}</td>
+          <td class="num">${money(p.min_qty)} ${esc(p.qty_unit || '')}</td>
+          <td><button class="btn sm" data-tog="${esc(p.id)}" title="إظهار/إخفاء">${p.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</button></td>
+          <td class="row-actions"><button class="btn sm" data-edit="${esc(p.id)}">تعديل</button></td></tr>`).join('') +
+        '</tbody></table><button class="btn sm padd" data-add="' + esc(c) + '">+ منتج في ' + esc(c) + '</button></div>' : ''}
+    </div>`;
+  }).join('');
+
+  box.querySelectorAll('.fold-h').forEach(h => h.onclick = () => {
+    const c = h.parentNode.getAttribute('data-cat');
+    FOLD_OPEN[c] = FOLD_OPEN[c] === false;
+    drawFolders(box, q);
+  });
+  box.querySelectorAll('[data-edit]').forEach(b => b.onclick = (e) => { e.stopPropagation(); productEditor(b.getAttribute('data-edit')); });
+  box.querySelectorAll('[data-add]').forEach(b => b.onclick = (e) => { e.stopPropagation(); productEditor(null); });
+  box.querySelectorAll('[data-tog]').forEach(b => b.onclick = async (e) => {
+    e.stopPropagation();
+    const id = b.getAttribute('data-tog');
+    const cur = rows.find(x => x.id === id);
+    try {
+      await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { active: !cur.active }, prefer: 'return=minimal' });
+      toast(!cur.active ? 'المنتج ظاهر للعملاء' : 'المنتج اتخفي'); drawFolders(box, q);
+    } catch (err) { toast('مش قادر أغيّر: ' + (err.message || err), 'bad'); }
+  });
+}
+function icoFolder() {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" style="width:19px;height:19px"><path d="M3.5 8a2 2 0 0 1 2-2h3.3l1.9 2.3h7.8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg>';
+}
 
 /* ---------- product editor ---------- */
 async function productEditor(id) {

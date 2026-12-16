@@ -109,23 +109,24 @@ function can(perm) {
 function isStaff() { return S.role === 'owner' || ['manager', 'shipping', 'ops', 'viewer'].indexOf(S.role) >= 0 || S.perms.length > 0; }
 
 /* ---------- nav ---------- */
+const ICON = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7v8.5a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z"/></svg>',
+  orders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12"/><circle cx="4.4" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.4" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.4" cy="17.5" r="1.3" fill="currentColor" stroke="none"/></svg>',
+  products: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 7.5 12 3 3.5 7.5v9L12 21l8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>'
+};
+/* نفس تقسيم لوحة تطبيق الإدارة بالحرف: الرئيسية · الطلبات · المنتجات · الإدارة */
 const NAV = [
-  { id: 'dashboard', label: 'لوحة المعلومات', ico: '▦', perm: null },
-  { id: 'products', label: 'المنتجات', ico: '▤', perm: 'products_edit' },
-  { id: 'categories', label: 'الأقسام والفئات', ico: '⌸', perm: 'products_edit' },
-  { id: 'ads', label: 'الإعلانات', ico: '◧', perm: 'products_edit' },
-  { id: 'platforms', label: 'المنصات', ico: '◎', perm: 'products_edit' },
-  { id: 'orders', label: 'الطلبات', ico: '☰', perm: 'orders_view' },
-  { id: 'customers', label: 'العملاء', ico: '👤', perm: 'customers_view' },
-  { id: 'support', label: 'الدعم', ico: '✉', perm: 'support_reply' },
-  { id: 'reports', label: 'التقارير', ico: '↗', perm: 'orders_view' },
-  { id: 'staff', label: 'الموظفين والصلاحيات', ico: '⚙', perm: 'staff_manage' }
+  { id: 'dashboard', label: 'الرئيسية', svg: ICON.home, perm: null },
+  { id: 'orders', label: 'الطلبات', svg: ICON.orders, perm: 'orders_view' },
+  { id: 'products', label: 'المنتجات', svg: ICON.products, perm: 'products_edit' },
+  { id: 'more', label: 'الإدارة', svg: ICON.more, perm: null }
 ];
 function renderNav() {
   const nav = $('#nav');
   nav.innerHTML = NAV.filter(n => !n.perm || can(n.perm)).map(n => {
     const badge = (n.id === 'support' && SUPPORT_UNREAD > 0) ? `<span class="pill bad" style="margin-inline-start:6px">${SUPPORT_UNREAD}</span>` : '';
-    return `<a href="#/${n.id}" data-p="${n.id}" class="${S.page === n.id ? 'on' : ''}"><span class="ico">${n.ico}</span>${esc(n.label)}${badge}</a>`;
+    return `<a href="#/${n.id}" data-p="${n.id}" class="${S.page === n.id ? 'on' : ''}"><span class="ico">${n.svg || n.ico || ''}</span>${esc(n.label)}${badge}</a>`;
   }).join('');
   const p = S.profile || {};
   $('#who').innerHTML = `<b>${esc(p.name || p.email || 'موظف')}</b>

@@ -152,3 +152,35 @@ td.num{font-variant-numeric:tabular-nums}
 .dock-foot{padding:10px 12px;border-top:1px solid var(--line);background:#fbfcfd}
 .dock .x{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#667085}
 @media(max-width:680px){.dock{left:0;right:0;width:auto;height:82vh}}
+
+/* nav svg icons (same as the admin app) */
+.nav a .ico svg{width:18px;height:18px;display:block}
+.nav a .ico{display:inline-flex;align-items:center;justify-content:center;width:22px}
+
+/* segmented tabs */
+.seg{display:inline-flex;background:#f2f4f7;border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:7px;font-size:12.5px;font-weight:600;color:#475467;cursor:pointer}
+.seg button.on{background:#fff;color:var(--brand);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+
+/* «الإدارة» grid — same rows as the app */
+.mgrid{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.mrow{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;text-decoration:none;color:inherit}
+.mrow:hover{border-color:#d0d7e2;background:#fcfdff}
+.mic{width:34px;height:34px;border-radius:10px;background:#eef4ff;color:#2b5bd7;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.mic svg{width:19px;height:19px}
+.mmain{display:flex;flex-direction:column;gap:2px;flex:1}
+.mt{font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.ms{font-size:11.5px;color:#6b7280}
+.mch{color:#98a2b3;font-size:18px}
+
+/* product folders — same grouping as the app */
+.fold{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:#fff;overflow:hidden}
+.fold-h{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;background:#fbfcfd}
+.fold-i{width:30px;height:30px;border-radius:9px;background:#fdf1e0;color:#b54708;display:flex;align-items:center;justify-content:center}
+.fold-m{display:flex;flex-direction:column;flex:1}
+.fold-t{font-weight:800;font-size:13.5px}
+.fold-s{font-size:11.5px;color:#6b7280}
+.fold-a{color:#98a2b3}
+.fold-b{padding:0 10px 12px}
+.fold-b table{margin-top:6px}
+.padd{margin-top:10px;width:100%;border-style:dashed;color:var(--brand)}
