@@ -126,7 +126,8 @@ function renderNav() {
   const p = S.profile || {};
   $('#who').innerHTML = `<b>${esc(p.name || p.email || 'موظف')}</b>
     <span class="muted" style="color:#8b95a3">${esc(p.role || '')} ${S.perms.length ? '· ' + S.perms.length + ' صلاحية' : ''}</span>
-    <button id="logoutBtn">خروج</button>`;
+    <button id="helpBtn" style="margin-inline-end:6px">؟ مساعدة</button><button id="logoutBtn">خروج</button>`;
+  $('#helpBtn').onclick = showHelp;
   $('#logoutBtn').onclick = doLogout;
 }
 async function doLogout() {
@@ -257,3 +258,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   showLogin('');
 });
+
+function showHelp() {
+  const m = modal({ title: 'مساعدة سريعة' });
+  m.body.innerHTML = `<div style="line-height:1.9;font-size:13.5px">
+    <p style="margin:0 0 8px"><b>الدخول</b>: نفس إيميل وباسورد تطبيق الإدارة. الصلاحيات هي هي — اللي مش مسموح له مش هيشوف القسم.</p>
+    <p style="margin:0 0 8px"><b>المنتجات</b>: «+ منتج جديد» أو «تعديل». الصور تترفع من نفس الفورم. المواد والمقاسات تحت في نفس الشاشة.</p>
+    <p style="margin:0 0 8px"><b>الإعلانات</b>: لازم ترفع ملف البانر الأول (زرار رفع)، وبعدين تحفظ.</p>
+    <p style="margin:0 0 8px"><b>الطلبات</b>: بتيجي من التطبيق والموقع. من هنا تغيّر الحالة وتكتب ملاحظات، أو تعمل طلب جديد للعميل.</p>
+    <p style="margin:0 0 8px"><b>الدعم</b>: افتح المحادثة واكتب الرد — العميل بياخد إشعار. «إنهاء المحادثة» بيقفلها ويطلب تقييم.</p>
+    <p style="margin:0"><b>الأرقام صفر</b> معناها مفيش بيانات فعلًا، مش عطل.</p>
+  </div>`;
+}
