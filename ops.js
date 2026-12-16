@@ -150,10 +150,10 @@ VIEWS.support = {
               <td style="max-width:320px"><div class="muted" style="font-size:12px">${esc(t.last_sender === 'admin' ? 'فريق شومصر' : (t.last_sender === 'customer' ? 'العميل' : ''))}</div>${esc(String(last).slice(0, 90))}</td>
               <td class="nowrap">${dt(t.last_at || t.last_message_at || t.opened_at)}</td>
               <td class="num">${unread ? '<span class="pill bad">' + unread + '</span>' : ''}</td>
-              <td class="row-actions"><button class="btn sm" data-t="${esc(t.user_id)}" data-s="${esc(t.id || '')}">فتح</button></td></tr>`;
+              <td class="row-actions"><button class="btn sm" data-t="${esc(t.user_id)}" data-n="${esc(who)}" data-s="${esc(t.id || '')}">فتح</button></td></tr>`;
           }).join('') + '</tbody></table>'
           : '<div class="empty">مفيش محادثات دعم</div>';
-        box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => supportOpen(b.getAttribute('data-t'), b.getAttribute('data-s')));
+        box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => supportOpen(b.getAttribute('data-t'), b.getAttribute('data-s'), b.getAttribute('data-n')));
       } catch (e) { showErr(box, e); }
     }
     $('#sOpenOnly').onchange = load;
@@ -162,7 +162,7 @@ VIEWS.support = {
   }
 };
 
-async function supportOpen(userId, sessionId) {
+async function supportOpen(userId, sessionId, whoName) {
   const m = modal({ title: 'محادثة دعم', wide: true, footer: false });
   m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
   if (!sessionId) {
@@ -178,7 +178,7 @@ async function supportOpen(userId, sessionId) {
     let msgs = [];
     try { msgs = await api('/rest/v1/support_messages?' + f.join('&')); } catch (e) { msgs = []; }
     m.body.innerHTML = `
-      <div class="panel" style="margin-bottom:12px"><div class="bar"><b>${esc(custName(userId))}</b><div class="sp"></div>
+      <div class="panel" style="margin-bottom:12px"><div class="bar"><b>${esc(whoName || custName(userId))}</b><div class="sp"></div>
         <button class="btn sm" id="sClose">إنهاء المحادثة</button></div>
         <div style="max-height:46vh;overflow:auto;padding:12px 14px" id="msgBox">
           ${msgs.length ? msgs.map(x => `<div style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
