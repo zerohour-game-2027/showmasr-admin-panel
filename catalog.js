@@ -95,7 +95,7 @@ async function drawFolders(box, q) {
     drawFolders(box, q);
   });
   box.querySelectorAll('[data-edit]').forEach(b => b.onclick = (e) => { e.stopPropagation(); productEditor(b.getAttribute('data-edit')); });
-  box.querySelectorAll('[data-add]').forEach(b => b.onclick = (e) => { e.stopPropagation(); productEditor(null); });
+  box.querySelectorAll('[data-add]').forEach(b => b.onclick = (e) => { e.stopPropagation(); productEditor(null, b.getAttribute('data-add')); });
   box.querySelectorAll('[data-tog]').forEach(b => b.onclick = async (e) => {
     e.stopPropagation();
     const id = b.getAttribute('data-tog');
@@ -111,11 +111,13 @@ function icoFolder() {
 }
 
 /* ---------- product editor ---------- */
-async function productEditor(id) {
+async function productEditor(id, presetCat) {
   await loadTaxonomy();
   const m = modal({ title: id ? 'تعديل منتج' : 'منتج جديد', wide: true, footer: false });
   m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
   let p = { active: true, hot: false, pricing_mode: 'legacy', sort: 0, min_qty: 1, step: 1, base: 0, images: [], opt1: [], opt2: [], tiers: [], qty_discounts: {}, print_grid: {}, print_overlap_grid: {} };
+  /* «+ منتج في <قسم>» بيفتح الفورم على نفس القسم زي لوحة التطبيق */
+  if (!id && presetCat) p.cat = presetCat;
   let mats = [];
   if (id) {
     const [row] = await api('/rest/v1/products?select=*&id=eq.' + encodeURIComponent(id));
