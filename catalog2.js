@@ -37,7 +37,8 @@ VIEWS.categories = {
         <div class="field"><label>الكود (id) *</label><input id="c_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''}></div>
         <div class="field"><label>الترتيب</label><input id="c_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
         <div class="field"><label>صورة القسم</label><input id="c_img" value="${esc(row && row.image_url ? row.image_url : '')}" dir="ltr"></div>
-      </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
+      </div>
+      ${row ? '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">تنبيه: المنتجات مخزّنة باسم القسم نفسه، فتغيير الاسم هنا مش بيعيد تسمية المنتجات القديمة — الأفضل تسيب الاسم زي ما هو وتغيّر الصورة أو الترتيب.</div>' : ''}<label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {
@@ -110,7 +111,7 @@ VIEWS.ads = {
           const rows = await api('/rest/v1/ads?select=*&order=sort.asc');
           box.innerHTML = rows.length ? `<table><thead><tr><th></th><th>العنوان</th><th>الحالة</th><th>مدة</th><th>ترتيب</th><th>يبدأ</th><th>ينتهي</th><th></th></tr></thead><tbody>` +
             rows.map(r => `<tr>
-              <td>${r.site_media_path ? `<img class="thumb" src="${BUCKET_ADS + encodeURIComponent(r.site_media_path)}" alt="">` : '<span class="thumb ph">—</span>'}</td>
+              <td>${(r.media_kind === 'video' || r.site_media_kind === 'video') ? '<span class="pill info">فيديو</span>' : (r.site_media_path ? `<img class="thumb" src="${BUCKET_ADS + encodeURIComponent(r.site_media_path)}" alt="">` : '<span class="thumb ph">—</span>')}</td>
               <td><b>${esc(r.title || '')}</b><div class="muted mono">${esc(r.id)}</div></td>
               <td>${r.archived_at ? '<span class="pill">مؤرشف</span>' : (r.status === 'live' ? '<span class="pill ok">لايف</span>' : `<span class="pill warn">${esc(r.status || '')}</span>`)}</td>
               <td class="num">${r.duration_seconds || ''}</td><td class="num">${r.sort == null ? '' : r.sort}</td>
