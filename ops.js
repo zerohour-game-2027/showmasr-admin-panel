@@ -124,6 +124,7 @@ function msgBubble(x) {
     <div style="max-width:78%;background:${x.sender === 'admin' ? '#eef2f6' : '#fff4e8'};border:1px solid var(--line);border-radius:10px;padding:8px 11px">
       <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}${langOf(x.body) === 'en' ? ' · <span class="pill">EN</span>' : ''}</div>
       <div style="white-space:pre-wrap">${esc(x.body || '')}</div>
+      ${(x.body_tr && x.body_tr !== x.body) ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #d7dde5;color:#475467;font-size:12.5px;white-space:pre-wrap"><span class="pill" style="margin-inline-end:4px">${esc(x.body_tr_lang === 'en' ? 'EN' : x.body_tr_lang === 'ar' ? 'AR' : 'ترجمة')}</span>${esc(x.body_tr)}</div>` : ''}
       ${x.attachment ? `<div style="margin-top:6px"><a href="${SB}/storage/v1/object/public/support/${encodeURIComponent(x.attachment)}" target="_blank" rel="noopener">${esc(x.attachment_name || 'مرفق')}</a></div>` : ''}
     </div></div>`;
 }
@@ -196,6 +197,7 @@ async function supportOpen(userId, sessionId, whoName) {
     } catch (e) { }
   }
   let custLang = null;
+  let targetLang = null;
 
   function langHint() {
     const el = m.body.querySelector('#langHint'); if (!el) return;
@@ -208,8 +210,8 @@ async function supportOpen(userId, sessionId, whoName) {
     const t = m.body.querySelector('#replyBody'), w = m.body.querySelector('#langWarn');
     if (!t || !w) return;
     const l = langOf(t.value);
-    w.textContent = (custLang && l && l !== custLang)
-      ? 'الرد ده بـ' + LANG_LABEL[l] + ' والعميل بيكتب ' + LANG_LABEL[custLang] + ' — اتأكد إن ده المقصود.'
+    w.textContent = (targetLang && l && l !== targetLang)
+      ? 'انت كاتب بـ' + LANG_LABEL[l] + ' واللغة المختارة للعميل ' + LANG_LABEL[targetLang] + ' — السيرفر هيترجم.'
       : '';
   }
 
@@ -229,8 +231,16 @@ async function supportOpen(userId, sessionId, whoName) {
         </div></div>
       <div class="field"><label>رد</label><textarea id="replyBody" placeholder="اكتب الرد…"></textarea>
         <small id="langWarn" style="color:#b54708"></small></div>
-      <div style="display:flex;gap:10px;margin-top:10px"><button class="btn primary" id="sendReply">إرسال</button><div class="sp" style="flex:1"></div><button class="btn" id="closeModal">إغلاق</button></div>`;
+      <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+        <button class="btn primary" id="sendReply">إرسال</button>
+        <button class="btn" id="langBtn" title="لغة الرد اللي بتتبعت للعميل"></button>
+        <div class="sp" style="flex:1"></div><button class="btn" id="closeModal">إغلاق</button></div>`;
     langHint();
+    if (!targetLang) targetLang = custLang || 'ar';
+    const paintLang = () => { const b = m.body.querySelector('#langBtn'); if (b) b.innerHTML = 'اللغة: <b>' + (targetLang === 'en' ? 'English' : 'عربي') + '</b>'; };
+    paintLang();
+    const lb = m.body.querySelector('#langBtn');
+    if (lb) lb.onclick = () => { targetLang = targetLang === 'en' ? 'ar' : 'en'; paintLang(); };
     const mb = $('#msgBox'); if (mb) mb.scrollTop = mb.scrollHeight;
     const ta = m.body.querySelector('#replyBody');
     ta.oninput = typingHint;
@@ -242,7 +252,7 @@ async function supportOpen(userId, sessionId, whoName) {
       try {
         await api('/rest/v1/support_messages', {
           method: 'POST', prefer: 'return=minimal',
-          body: { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false }
+          body: { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false, body_tr_lang: targetLang || 'ar' }
         });
         toast('اتبعت', 'ok'); ta.value = ''; typingHint(); await draw();
       } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
