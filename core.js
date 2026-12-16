@@ -116,8 +116,10 @@ const NAV = [
   { id: 'ads', label: 'الإعلانات', ico: '◧', perm: 'products_edit' },
   { id: 'platforms', label: 'المنصات', ico: '◎', perm: 'products_edit' },
   { id: 'orders', label: 'الطلبات', ico: '☰', perm: 'orders_view' },
+  { id: 'customers', label: 'العملاء', ico: '👤', perm: 'customers_view' },
   { id: 'support', label: 'الدعم', ico: '✉', perm: 'support_reply' },
-  { id: 'reports', label: 'التقارير', ico: '↗', perm: 'orders_view' }
+  { id: 'reports', label: 'التقارير', ico: '↗', perm: 'orders_view' },
+  { id: 'staff', label: 'الموظفين والصلاحيات', ico: '⚙', perm: 'staff_manage' }
 ];
 function renderNav() {
   const nav = $('#nav');
@@ -250,6 +252,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     finally { btn.disabled = false; }
   });
   $('#refreshBtn').onclick = () => route();
+  const cb = $('#claimBtn'); if (cb) cb.onclick = () => claimModal();
   window.addEventListener('hashchange', route);
   const s = loadSess();
   if (s && s.access_token) {
@@ -268,6 +271,8 @@ function showHelp() {
     <p style="margin:0 0 8px"><b>الإعلانات</b>: لازم ترفع ملف البانر الأول (زرار رفع)، وبعدين تحفظ.</p>
     <p style="margin:0 0 8px"><b>الطلبات</b>: بتيجي من التطبيق والموقع. من هنا تغيّر الحالة وتكتب ملاحظات، أو تعمل طلب جديد للعميل.</p>
     <p style="margin:0 0 8px"><b>الدعم</b>: افتح المحادثة واكتب الرد — العميل بياخد إشعار. «إنهاء المحادثة» بيقفلها ويطلب تقييم.</p>
+    <p style="margin:0 0 8px"><b>العملاء</b>: قائمة المسجلين مع عدد طلباتهم، و«تصدير CSV» بينزل ملف يفتح في إكسل بالعربي (فيه الاسم والموبايل والإيميل وتاريخ التسجيل وعدد الطلبات). الموبايل والإيميل بيظهروا بس للي عنده صلاحية «بيانات تواصل العملاء».</p>
+    <p style="margin:0 0 8px"><b>الموظفين والصلاحيات</b>: «+ إضافة موظف» بيطلع كود تفعيل مرة واحدة — الموظف بيدوس «عندي كود تفعيل» في صفحة الدخول ويعمل حسابه. بعدها تعدّل صلاحيات أي موظف من نفس الشاشة، و«إلغاء» بترجّعه عميل عادي.</p>
     <p style="margin:0"><b>الأرقام صفر</b> معناها مفيش بيانات فعلًا، مش عطل.</p>
   </div>`;
 }

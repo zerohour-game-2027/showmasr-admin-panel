@@ -1,0 +1,291 @@
+/* ShowMasr admin panel — people: customers list + CSV export, staff & permissions */
+
+/* نفس أسماء الصلاحيات والأدوار اللي في تطبيق الإدارة — عشان أي تعديل من هنا يبان هناك والعكس */
+const PERMS = {
+  orders_view: 'عرض الطلبات',
+  orders_update: 'تحديث حالة الطلبات',
+  products_edit: 'إضافة وتعديل المنتجات',
+  prices_edit: 'تعديل الأسعار',
+  customers_view: 'عرض بيانات العملاء',
+  customers_contact: 'بيانات تواصل العملاء (موبايل وعنوان)',
+  customers_edit: 'تعديل بيانات العملاء والموافقة على تغيير الرقم',
+  customers_ban: 'حظر العملاء',
+  customers_reset_pw: 'إصدار كود استرجاع كلمة السر',
+  settings_edit: 'تعديل إعدادات المتجر',
+  staff_manage: 'إدارة الموظفين والصلاحيات',
+  support_reply: 'الرد على الدعم',
+  support_ratings_edit: 'تعديل وحذف تقييمات الدعم',
+  support_initiate: 'بدء محادثة مع العميل'
+};
+const ROLES = {
+  owner: { name: 'مالك', desc: 'تحكم كامل في كل حاجة', perms: '*' },
+  manager: { name: 'مدير', desc: 'تشغيل المتجر والمنتجات والعملاء', perms: ['orders_view', 'orders_update', 'products_edit', 'prices_edit', 'customers_view', 'support_reply'] },
+  shipping: { name: 'شحن وتوصيل', desc: 'الطلبات الجاهزة + موبايل وعنوان العميل للتسليم', perms: ['orders_view', 'orders_update', 'customers_contact'] },
+  ops: { name: 'تشغيل', desc: 'متابعة الطلبات وتحديث حالتها بس', perms: ['orders_view', 'orders_update'] },
+  viewer: { name: 'مشاهدة', desc: 'يشوف الطلبات من غير أي تعديل', perms: ['orders_view'] }
+};
+const STAFF_ROLE_CHOICES = ['manager', 'shipping', 'ops', 'viewer'];
+
+/* ---------- CSV ---------- */
+function csvCell(v) {
+  const s = String(v == null ? '' : v).replace(/\r?\n/g, ' ');
+  return /[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function isoDate(s) {
+  if (!s) return '';
+  const d = new Date(s);
+  if (isNaN(d)) return '';
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function downloadBlob(name, text) {
+  const blob = new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function customersToCsv(rows) {
+  const head = ['الاسم', 'الموبايل', 'الإيميل', 'تاريخ التسجيل', 'عدد الطلبات'];
+  const lines = [head.map(csvCell).join(',')];
+  rows.forEach(c => lines.push([
+    c.name || c.username || '',
+    c.phone || '',
+    c.email || '',
+    isoDate(c.created_at),
+    Number(c.orders_count) || 0
+  ].map(csvCell).join(',')));
+  return lines.join('\r\n');
+}
+
+/* ---------- customers ---------- */
+let CUSTS = [];
+
+VIEWS.customers = {
+  title: 'العملاء',
+  async render(el) {
+    const hasContact = can('customers_contact');
+    el.innerHTML = `<div class="panel">
+      <div class="bar">
+        <b>العملاء المسجلين</b>
+        <div class="sp"></div>
+        <input id="cQ" placeholder="بحث بالاسم أو الموبايل أو الإيميل" style="max-width:260px">
+        <button class="btn sm" id="cReload">تحديث</button>
+        <button class="btn sm primary" id="cExport">تصدير CSV</button>
+      </div>
+      ${hasContact ? '' : `<div class="err-box" style="margin:0 0 10px">بيانات التواصل (موبايل/إيميل) مخفية عن حسابك — محتاج صلاحية «بيانات تواصل العملاء». التصدير بموبايلات فاضية مش هيفيد.</div>`}
+      <div id="cBody"><div class="empty">جاري التحميل…</div></div>
+    </div>`;
+
+    async function load() {
+      const box = $('#cBody');
+      box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+      try {
+        CUSTS = await rpc('admin_list_customers', {}) || [];
+        draw();
+      } catch (e) { box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
+    }
+    function draw() {
+      const q = ($('#cQ').value || '').trim().toLowerCase();
+      const rows = CUSTS.filter(c => !q || [c.name, c.username, c.phone, c.email].join(' ').toLowerCase().indexOf(q) >= 0);
+      $('#cBody').innerHTML = rows.length ? `<div class="muted" style="margin:0 0 8px;font-size:12px">${rows.length} عميل${rows.length !== CUSTS.length ? ' (من ' + CUSTS.length + ')' : ''}</div>
+        <table><thead><tr><th>العميل</th><th>الموبايل</th><th>الإيميل</th><th>المحافظة</th><th>طلبات</th><th>إجمالي</th><th>التسجيل</th><th>الحالة</th></tr></thead><tbody>` +
+        rows.map(c => `<tr>
+          <td><b>${esc(c.name || '—')}</b>${c.username ? `<div class="muted" style="font-size:11.5px">${esc(c.username)}</div>` : ''}</td>
+          <td class="nowrap mono">${c.phone ? esc(c.phone) : '<span class="muted">—</span>'}</td>
+          <td class="nowrap">${c.email ? esc(c.email) : '<span class="muted">—</span>'}</td>
+          <td>${esc(c.governorate || '—')}</td>
+          <td>${Number(c.orders_count) || 0}</td>
+          <td>${money(c.orders_total)}</td>
+          <td class="nowrap">${dOnly(c.created_at)}</td>
+          <td>${c.banned ? '<span class="pill bad">محظور</span>' : '<span class="pill ok">نشط</span>'}</td>
+        </tr>`).join('') + '</tbody></table>'
+        : '<div class="empty">مفيش عملاء مطابقين</div>';
+    }
+
+    $('#cQ').oninput = draw;
+    $('#cReload').onclick = load;
+    $('#cExport').onclick = () => {
+      const q = ($('#cQ').value || '').trim().toLowerCase();
+      const rows = CUSTS.filter(c => !q || [c.name, c.username, c.phone, c.email].join(' ').toLowerCase().indexOf(q) >= 0);
+      if (!rows.length) { toast('مفيش عملاء للتصدير'); return; }
+      if (!can('customers_contact') && !rows.some(c => c.phone || c.email)) {
+        toast('التصدير محتاج صلاحية «بيانات تواصل العملاء»', 'bad'); return;
+      }
+      downloadBlob('showmasr-customers-' + isoDate(new Date().toISOString()) + '.csv', customersToCsv(rows));
+      toast('تم تصدير ' + rows.length + ' عميل');
+    };
+    await load();
+  }
+};
+
+/* ---------- staff & permissions ---------- */
+let STAFF = [], INVITES = [];
+
+VIEWS.staff = {
+  title: 'الموظفين والصلاحيات',
+  async render(el) {
+    if (!can('staff_manage')) { el.innerHTML = '<div class="err-box">مالكش صلاحية إدارة الموظفين.</div>'; return; }
+    el.innerHTML = `<div class="panel">
+      <div class="bar"><b>الموظفين</b><div class="sp"></div>
+        <button class="btn sm" id="sReload">تحديث</button>
+        <button class="btn sm primary" id="sNew">+ إضافة موظف</button></div>
+      <div id="sBody"><div class="empty">جاري التحميل…</div></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="bar"><b>أكواد تفعيل مستنية</b><div class="sp"></div><span class="muted" style="font-size:12px">الموظف بيدخل صفحة الدخول → «عندي كود تفعيل» ويعمل حسابه بالكود</span></div>
+      <div id="sInvites"></div>
+    </div>`;
+
+    async function load() {
+      try {
+        const [st, inv] = await Promise.all([
+          api('/rest/v1/profiles?select=id,name,email,phone,role,permissions,created_at&role=neq.customer&order=created_at.asc'),
+          api('/rest/v1/staff_invites?select=id,label,role,perms,created_at&claimed_by=is.null&order=created_at.desc').catch(() => [])
+        ]);
+        STAFF = st || []; INVITES = inv || [];
+        draw(); drawInvites();
+      } catch (e) { $('#sBody').innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
+    }
+    function draw() {
+      $('#sBody').innerHTML = STAFF.length ? `<table><thead><tr><th>الموظف</th><th>الدور</th><th>الصلاحيات</th><th></th></tr></thead><tbody>` +
+        STAFF.map(u => {
+          const rn = (ROLES[u.role] || {}).name || u.role || '—';
+          const perms = u.role === 'owner' ? ['كل الصلاحيات'] : (u.permissions || []);
+          const chips = perms.map(p => `<span class="tag" style="margin:1px">${esc(PERMS[p] || p)}</span>`).join(' ') || '<span class="muted">مفيش</span>';
+          const acts = u.role === 'owner' ? '<span class="muted" style="font-size:12px">حساب المالك</span>' :
+            `<button class="btn sm" data-perm="${u.id}">تعديل الصلاحيات</button>
+             <button class="btn sm" data-revoke="${u.id}" style="color:#b42318">إلغاء</button>`;
+          return `<tr>
+            <td><b>${esc(u.name || '—')}</b><div class="muted" style="font-size:11.5px">${esc(u.email || '')}${u.phone ? ' · ' + esc(u.phone) : ''}</div></td>
+            <td><span class="pill ${u.role === 'owner' ? 'ok' : ''}">${esc(rn)}</span></td>
+            <td style="max-width:420px">${chips}</td>
+            <td class="row-actions nowrap">${acts}</td>
+          </tr>`;
+        }).join('') + '</tbody></table>'
+        : '<div class="empty">مفيش موظفين</div>';
+
+      $('#sBody').querySelectorAll('[data-perm]').forEach(b => b.onclick = () => permModal(STAFF.find(x => x.id === b.dataset.perm), load));
+      $('#sBody').querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => {
+        const u = STAFF.find(x => x.id === b.dataset.revoke);
+        confirmBox('الموظف «' + (u.name || u.email) + '» هيرجع عميل عادي ومش هيقدر يدخل لوحة التحكم تاني. الصلاحيات هتتشال كلها.', async () => {
+          try {
+            await api('/rest/v1/profiles?id=eq.' + encodeURIComponent(u.id), { method: 'PATCH', body: { role: 'customer', permissions: [] }, prefer: 'return=minimal' });
+            toast('اتلغى الموظف'); load();
+          } catch (e) { toast('مقدرتش أنفذ: ' + (e.message || e), 'bad'); }
+        }, 'إلغاء الموظف');
+      });
+    }
+    function drawInvites() {
+      $('#sInvites').innerHTML = INVITES.length ? `<table><thead><tr><th>الاسم</th><th>الدور</th><th>اتعمل</th><th></th></tr></thead><tbody>` +
+        INVITES.map(i => `<tr><td>${esc(i.label || '—')}</td><td>${esc((ROLES[i.role] || {}).name || i.role || '')}</td><td class="nowrap">${dt(i.created_at)}</td>
+          <td class="row-actions"><button class="btn sm" data-delinv="${i.id}">مسح</button></td></tr>`).join('') + '</tbody></table>'
+        : '<div class="empty">مفيش أكواد مستنية</div>';
+      $('#sInvites').querySelectorAll('[data-delinv]').forEach(b => b.onclick = async () => {
+        try { await api('/rest/v1/staff_invites?id=eq.' + encodeURIComponent(b.dataset.delinv), { method: 'DELETE', prefer: 'return=minimal' }); toast('اتمسح الكود'); load(); }
+        catch (e) { toast('مقدرتش أمسح: ' + (e.message || e), 'bad'); }
+      });
+    }
+    $('#sReload').onclick = load;
+    $('#sNew').onclick = () => newStaffModal(load);
+    await load();
+  }
+};
+
+function permsEditor(selected) {
+  return '<div class="grid2" style="gap:6px 18px">' + Object.keys(PERMS).map(p =>
+    `<label class="chk"><input type="checkbox" value="${p}" ${selected.indexOf(p) >= 0 ? 'checked' : ''}> ${esc(PERMS[p])}</label>`).join('') + '</div>';
+}
+
+function permModal(user, after) {
+  if (!user) return;
+  const m = modal({ title: 'صلاحيات ' + (user.name || user.email || ''), wide: true });
+  m.body.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:10px">الدور: <b>${esc((ROLES[user.role] || {}).name || user.role)}</b> — نفس الصلاحيات اللي بيقراها تطبيق الإدارة.</div>
+    <div id="pmList">${permsEditor(user.permissions || [])}</div>`;
+  const save = document.createElement('button');
+  save.className = 'btn primary'; save.textContent = 'حفظ الصلاحيات';
+  save.onclick = async () => {
+    const picked = Array.from(m.body.querySelectorAll('#pmList input:checked')).map(x => x.value);
+    save.disabled = true;
+    try {
+      await api('/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id), { method: 'PATCH', body: { permissions: picked }, prefer: 'return=minimal' });
+      toast('اتحفظت الصلاحيات (' + picked.length + ')'); m.close(); after && after();
+    } catch (e) { toast('مقدرتش أحفظ: ' + (e.message || e), 'bad'); save.disabled = false; }
+  };
+  const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = 'إلغاء'; cancel.onclick = m.close;
+  m.foot.prepend(save); m.foot.prepend(cancel);
+}
+
+function newStaffModal(after) {
+  const m = modal({ title: 'إضافة موظف', wide: true });
+  m.body.innerHTML = `
+    <div class="field"><label>اسم الموظف</label><input id="nsName" placeholder="مثال: أحمد — مسؤول شحن"></div>
+    <div class="field"><label>الدور</label><select id="nsRole">${STAFF_ROLE_CHOICES.map(r => `<option value="${r}">${esc(ROLES[r].name)} — ${esc(ROLES[r].desc)}</option>`).join('')}</select></div>
+    <div class="field"><label>الصلاحيات</label><div id="nsPerms">${permsEditor(ROLES.manager.perms)}</div></div>
+    <div class="muted" style="font-size:12px;line-height:1.9">هيتولّد كود تفعيل مرة واحدة. الموظف يفتح صفحة الدخول → «عندي كود تفعيل» → يعمل حسابه بالإيميل والباسورد والكود، وبعدها الصلاحيات دي بتتطبق عليه.</div>`;
+  const roleSel = m.body.querySelector('#nsRole');
+  roleSel.onchange = () => { m.body.querySelector('#nsPerms').innerHTML = permsEditor(ROLES[roleSel.value].perms === '*' ? [] : ROLES[roleSel.value].perms); };
+  const go = document.createElement('button'); go.className = 'btn primary'; go.textContent = 'إنشاء كود التفعيل';
+  go.onclick = async () => {
+    const label = (m.body.querySelector('#nsName').value || '').trim();
+    if (!label) { toast('اكتب اسم الموظف'); return; }
+    const perms = Array.from(m.body.querySelectorAll('#nsPerms input:checked')).map(x => x.value);
+    go.disabled = true;
+    try {
+      const code = await rpc('create_staff_invite', { p_label: label, p_role: roleSel.value, p_perms: perms });
+      m.body.innerHTML = `<div style="text-align:center;padding:14px">
+        <div class="muted" style="font-size:12px">كود التفعيل (بيتعرض مرة واحدة بس)</div>
+        <div style="font-size:30px;font-weight:900;letter-spacing:5px;margin:10px 0;direction:ltr" id="invCode">${esc(code)}</div>
+        <div class="muted" style="font-size:12px;line-height:1.9">ابعته للموظف. من صفحة الدخول يدوس «عندي كود تفعيل» ويعمل حسابه.</div>
+        <button class="btn" id="invCopy" style="margin-top:12px">نسخ الكود</button></div>`;
+      m.foot.innerHTML = '';
+      const done = document.createElement('button'); done.className = 'btn primary'; done.textContent = 'تم'; done.onclick = () => { m.close(); after && after(); };
+      m.foot.prepend(done);
+      m.body.querySelector('#invCopy').onclick = () => { navigator.clipboard.writeText(String(code)).then(() => toast('اتنسخ الكود'), () => toast('مقدرتش أنسخ')); };
+      toast('اتعمل كود التفعيل');
+    } catch (e) { toast('مقدرتش أنشئ الكود: ' + (e.message || e), 'bad'); go.disabled = false; }
+  };
+  const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = 'إلغاء'; cancel.onclick = m.close;
+  m.foot.prepend(go); m.foot.prepend(cancel);
+}
+
+/* ---------- claim a staff invite from the login screen ---------- */
+function claimModal() {
+  const m = modal({ title: 'عندي كود تفعيل' });
+  m.body.innerHTML = `
+    <div class="field"><label>الإيميل</label><input id="clEmail" type="email" placeholder="you@example.com"></div>
+    <div class="field"><label>الباسورد</label><input id="clPw" type="password"></div>
+    <div class="field"><label>كود التفعيل</label><input id="clCode" placeholder="الكود اللي جالك من الإدارة" style="direction:ltr;letter-spacing:2px"></div>
+    <div class="muted" style="font-size:12px;line-height:1.9">لو مالكش حساب، هيتعمل حساب جديد بالإيميل والباسورد دول وبيتفعّل بكود الإدارة على طول.</div>`;
+  const go = document.createElement('button'); go.className = 'btn primary'; go.textContent = 'تفعيل الحساب';
+  go.onclick = async () => {
+    const email = (m.body.querySelector('#clEmail').value || '').trim();
+    const pw = m.body.querySelector('#clPw').value || '';
+    const code = (m.body.querySelector('#clCode').value || '').trim();
+    if (!email || !pw || !code) { toast('كمّل البيانات'); return; }
+    go.disabled = true;
+    try {
+      let r = await fetch(SB + '/auth/v1/signup', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, password: pw }) });
+      let j = await r.json();
+      if (!r.ok && !/already/i.test(j.msg || j.message || '')) throw new Error(j.msg || j.message || 'مقدرتش أعمل الحساب');
+      if (!j.access_token) {
+        r = await fetch(SB + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, password: pw }) });
+        j = await r.json();
+        if (!r.ok) throw new Error(j.error_description || j.msg || 'الحساب موجود — ادخل بالباسورد بتاعه الأول');
+      }
+      saveSess(j);
+      await rpc('claim_staff_invite', { code: code });
+      toast('اتفعّل الحساب — جاري الدخول');
+      m.close();
+      await loadProfile();
+      if (!isStaff()) { clearSess(); showLogin('الحساب اتفعّل بس مش موظف — كلم الإدارة.'); return; }
+      showApp();
+    } catch (e) {
+      toast(e.message || 'مقدرتش أفعّل الكود', 'bad');
+      clearSess(); go.disabled = false;
+    }
+  };
+  const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = 'إلغاء'; cancel.onclick = m.close;
+  m.foot.prepend(go); m.foot.prepend(cancel);
+}
