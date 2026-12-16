@@ -215,3 +215,8 @@ td.num{font-variant-numeric:tabular-nums}
 .bar-mini{display:flex;align-items:center;gap:8px}
 .bar-mini i{display:block;height:8px;border-radius:5px;background:linear-gradient(90deg,#EC008C,#F26522);min-width:3px}
 .bar-mini span{font-size:11.5px;color:#667085}
+
+/* section row above the KPI cards — same wording as the app home */
+.secrow{display:flex;align-items:center;justify-content:space-between;margin:2px 0 10px}
+.secrow b{font-size:14px}
+.secrow .muted{font-size:12px}

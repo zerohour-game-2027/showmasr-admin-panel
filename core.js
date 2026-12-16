@@ -226,45 +226,57 @@ ${e && e.status === 401 ? '\n(الجلسة محتاجة تسجيل دخول تا
 }
 function nav(page) { location.hash = '#/' + page; }
 
-/* ---------- dashboard ---------- */
+/* ---------- dashboard — نفس شاشة «الرئيسية» في لوحة التطبيق ---------- */
 VIEWS.dashboard = {
-  title: 'لوحة المعلومات',
+  title: 'الرئيسية',
   async render(el) {
-    const out = [];
-    const cards = [];
-    async function cnt(path) { try { const r = await api(path, { count: true }); return r.total; } catch (e) { return null; } }
-    const [prodCount, activeCount, adsLive, platVis] = await Promise.all([
-      cnt('/rest/v1/products?select=id'), cnt('/rest/v1/products?select=id&active=eq.true'),
-      cnt('/rest/v1/ads?select=id&status=eq.live'), cnt('/rest/v1/platforms?select=id&visible=eq.true')
-    ]);
-    cards.push(['المنتجات', prodCount, (activeCount == null ? '' : activeCount + ' مفعّل')]);
-    cards.push(['إعلانات لايف', adsLive, '']);
-    cards.push(['منصات ظاهرة', platVis, '']);
-    if (can('orders_view')) {
-      const [oAll, oNew, oProg, oReady] = await Promise.all([
-        cnt('/rest/v1/orders?select=id'), cnt('/rest/v1/orders?select=id&status=eq.sent'),
-        cnt('/rest/v1/orders?select=id&status=eq.progress'), cnt('/rest/v1/orders?select=id&status=eq.ready')
-      ]);
-      cards.push(['الطلبات', oAll, oNew == null ? '' : oNew + ' جديد · ' + (oProg || 0) + ' تحت التنفيذ · ' + (oReady || 0) + ' جاهز']);
-    }
-    if (can('support_reply') || can('support_initiate')) {
-      let open = null;
-      try {
-        const th = await rpc('admin_support_threads');
-        open = (th || []).filter(t => !t.closed_at).length;
-      } catch (e) { open = await cnt('/rest/v1/sm_support_sessions?select=id&closed_at=is.null'); }
-      cards.push(['دعم مفتوح', open, '']);
-    }
-    out.push('<div class="cards">' + cards.map(c => `<div class="card"><div class="k">${esc(c[0])}</div><div class="v">${c[1] == null ? '—' : money(c[1])}</div><div class="n">${esc(c[2] || '')}</div></div>`).join('') + '</div>');
+    const canOrders = can('orders_view');
+    let orders = [], hidden = null;
+    try { orders = canOrders ? (await api('/rest/v1/orders?select=id,status,est_price,subtotal,quote_needed,created_at,user_id,item_count&order=created_at.desc&limit=300')) || [] : []; } catch (e) { orders = []; }
+    try { const r = await api('/rest/v1/products?select=id&active=eq.false', { count: true }); hidden = r.total; } catch (e) { hidden = null; }
 
-    out.push(`<div class="panel"><div class="bar"><b>آخر المنتجات</b><div class="sp"></div><a class="btn sm" href="#/products">كل المنتجات</a></div><div id="dashRecent"></div></div>`);
-    el.innerHTML = out.join('');
-    try {
-      const rows = await api('/rest/v1/products?select=id,name,cat,active,images,sort,created_at&order=created_at.desc&limit=6');
-      $('#dashRecent').innerHTML = rows.length ? `<table><thead><tr><th>المنتج</th><th>القسم</th><th>الحالة</th><th>أُضيف</th></tr></thead><tbody>` +
-        rows.map(p => `<tr><td><div style="display:flex;gap:8px;align-items:center">${p.images && p.images[0] ? `<img class="thumb" src="${BUCKET_IMAGES + encodeURIComponent(p.images[0])}" alt="">` : '<span class="thumb ph">—</span>'}<span>${esc(p.name)}</span></div></td><td>${esc(p.cat || '')}</td><td>${p.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</td><td class="nowrap">${dOnly(p.created_at)}</td></tr>`).join('') + '</tbody></table>'
-        : '<div class="empty">مفيش منتجات</div>';
-    } catch (e) { $('#dashRecent').innerHTML = `<div class="err-box">${esc(e.message)}</div>`; }
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const nw = orders.filter(o => o.status === 'sent').length;
+    const pr = orders.filter(o => o.status === 'confirmed' || o.status === 'progress').length;
+    const rd = orders.filter(o => o.status === 'ready').length;
+    const sum = orders.filter(o => o.status !== 'canceled' && new Date(o.created_at) >= monthStart)
+      .reduce((a, o) => a + (Number(o.est_price || o.subtotal || 0) || 0), 0);
+    const today = now.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
+
+    const alerts = [];
+    const old = orders.filter(o => o.status === 'sent' && (Date.now() - new Date(o.created_at).getTime()) > 12 * 3600e3).length;
+    if (old) alerts.push({ t: old + ' طلب جديد مستني رد من أكتر من 12 ساعة', s: 'افتح الطلبات وردّ على العميل', go: 'orders' });
+    const quote = orders.filter(o => o.quote_needed && o.status !== 'canceled' && o.status !== 'done').length;
+    if (quote) alerts.push({ t: quote + ' طلب مستني تسعير', s: 'حدّد السعر عشان يتبعت للعميل', go: 'orders' });
+    if (hidden) alerts.push({ t: hidden + ' منتج مقفول', s: 'مش ظاهر للعملاء دلوقتي', go: 'products' });
+
+    const recent = orders.slice(0, 3);
+    el.innerHTML = `<div class="secrow"><b>نظرة سريعة</b><span class="muted">${esc(today)}</span></div>
+      <div class="cards">
+        <div class="card"><div class="k">طلبات جديدة</div><div class="v">${nw}</div></div>
+        <div class="card"><div class="k">تحت التنفيذ</div><div class="v">${pr}</div></div>
+        <div class="card"><div class="k">جاهز للتسليم</div><div class="v">${rd}</div></div>
+        <div class="card"><div class="k">إجمالي الشهر (تقديري)</div><div class="v">${money(sum)}</div></div>
+      </div>
+      <div class="panel"><div class="bar"><b>أحدث الطلبات</b><div class="sp"></div><a class="btn sm" href="#/orders">كل الطلبات</a></div>
+        <div id="homeOrders"><div class="empty">جاري التحميل…</div></div></div>
+      <div class="panel"><div class="bar"><b>محتاج انتباهك</b></div>
+        <div class="mgrid">${alerts.length ? alerts.map(a => `<a class="mrow" href="#/${a.go}">
+          <span class="mmain"><span class="mt">${esc(a.t)}</span><span class="ms">${esc(a.s)}</span></span>
+          <span class="mch">›</span></a>`).join('') : '<div class="empty">كل حاجة تمام</div>'}</div></div>`;
+
+    const box = $('#homeOrders');
+    if (!box) return;
+    if (!canOrders) { box.innerHTML = '<div class="empty">حسابك مش عنده صلاحية عرض الطلبات</div>'; return; }
+    if (!recent.length) { box.innerHTML = '<div class="empty">مفيش طلبات لسه</div>'; return; }
+    box.innerHTML = `<table><thead><tr><th>الطلب</th><th>العميل</th><th>القطع</th><th>القيمة</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>` +
+      recent.map(o => `<tr><td class="mono"><a href="#/orders">${esc(o.id)}</a></td>
+        <td>${esc(typeof custName === 'function' ? custName(o.user_id) : '—')}</td>
+        <td class="num">${o.item_count == null ? '—' : o.item_count}</td>
+        <td class="num">${o.quote_needed ? '<span class="pill warn">مستني تسعير</span>' : money(o.est_price || o.subtotal || 0)}</td>
+        <td>${typeof stPill === 'function' ? stPill(o.status) : esc(o.status || '')}</td>
+        <td class="nowrap">${dt(o.created_at)}</td></tr>`).join('') + '</tbody></table>';
   }
 };
 
