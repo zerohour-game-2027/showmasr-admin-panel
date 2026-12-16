@@ -14,7 +14,7 @@ const MORE_ITEMS = [
 VIEWS.more = {
   title: 'الإدارة',
   async render(el) {
-    const items = MORE_ITEMS.filter(i => !i.perm || can(i.perm));
+    const items = MORE_ITEMS.filter(i => (!i.perm || can(i.perm)) && (i.id !== 'audit' || S.role === 'owner'));
     el.innerHTML = `<div class="panel"><div class="bar"><b>الإدارة</b><div class="sp"></div>
         <span class="muted" style="font-size:12px">نفس أقسام لوحة التطبيق</span></div>
       <div class="mgrid">${items.map(i => `<a class="mrow" href="#/${i.id}">
@@ -120,7 +120,12 @@ VIEWS.audit = {
             <td>${esc(a.actor_name || a.by || '—')}</td>
             <td class="nowrap">${dt(a.created_at)}</td></tr>`).join('') + '</tbody></table>'
           : '<div class="empty">السجل فاضي</div>';
-      } catch (e) { box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
+      } catch (e) {
+        const m = String(e.message || e);
+        box.innerHTML = /owner only/i.test(m)
+          ? '<div class="empty">سجل العمليات للمالك بس</div>'
+          : `<div class="err-box"><b>مشكلة:</b> ${esc(m)}</div>`;
+      }
     }
     $('#aRe').onclick = load;
     await load();
