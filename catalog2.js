@@ -147,7 +147,7 @@ VIEWS.ads = {
         const f = $(fileEl).files[0]; if (!f) { toast('اختار ملف الأول'); return; }
         const nm = tag + '-' + Date.now() + '.' + (f.name.split('.').pop() || 'png');
         try {
-          const r = await fetch(BUCKET_ADS + encodeURIComponent(nm), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' }, body: f });
+          const r = await fetch(UPLOAD_BASE + 'ads/' + encodeURIComponent(nm), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' }, body: f });
           if (!r.ok) throw new Error((await r.text()).slice(0, 140));
           $(targetEl).value = nm;
           if (/^video/i.test(f.type)) $('#a_kind').value = 'video';

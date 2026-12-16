@@ -4,6 +4,7 @@ const KEY = 'sb_publishable_pRIdHqwCRDPJC40oVQmKSA_w5eqfly6';
 const SKEY = 'sm_admin_panel_sess_v1';
 const BUCKET_IMAGES = SB + '/storage/v1/object/public/product-images/';
 const BUCKET_ADS = SB + '/storage/v1/object/public/ads/';
+const UPLOAD_BASE = SB + '/storage/v1/object/';
 
 const S = { sess: null, profile: null, perms: [], role: null, page: '', query: {} };
 

@@ -173,7 +173,7 @@ async function productEditor(id) {
     const f = $('#imgUpload').files[0]; if (!f) { toast('اختار صورة الأول'); return; }
     const name = (p.id || 'new') + '-' + Date.now() + '.' + (f.name.split('.').pop() || 'jpg');
     try {
-      const r = await fetch(BUCKET_IMAGES + encodeURIComponent(name), {
+      const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(name), {
         method: 'POST',
         headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'image/jpeg', 'x-upsert': 'true' },
         body: f
