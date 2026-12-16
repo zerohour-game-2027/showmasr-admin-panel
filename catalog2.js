@@ -128,9 +128,11 @@ VIEWS.ads = {
       m.body.innerHTML = `<div class="grid2">
         <div class="field"><label>العنوان</label><input id="a_title" value="${esc(row ? row.title || '' : '')}"></div>
         <div class="field"><label>الكود (id)</label><input id="a_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''}></div>
-        <div class="field"><label>ملف إعلان التطبيق</label><input id="a_media" value="${esc(row ? row.media_path || '' : '')}" dir="ltr"></div>
+        <div class="field"><label>ملف إعلان التطبيق *</label><input id="a_media" value="${esc(row ? row.media_path || '' : '')}" dir="ltr" placeholder="اسم الملف بعد الرفع">
+          <div style="display:flex;gap:6px;margin-top:6px"><input id="a_up" type="file" accept="image/*,video/*" style="flex:1"><button class="btn sm" id="a_upbtn">رفع</button></div></div>
         <div class="field"><label>نوعه</label><input id="a_kind" value="${esc(row ? row.media_kind || 'image' : 'image')}" list="mkList"><datalist id="mkList"><option value="image"><option value="video"></datalist></div>
-        <div class="field"><label>ملف إعلان الموقع</label><input id="a_smedia" value="${esc(row ? row.site_media_path || '' : '')}" dir="ltr"></div>
+        <div class="field"><label>ملف إعلان الموقع</label><input id="a_smedia" value="${esc(row ? row.site_media_path || '' : '')}" dir="ltr" placeholder="اسم الملف بعد الرفع">
+          <div style="display:flex;gap:6px;margin-top:6px"><input id="a_sup" type="file" accept="image/*,video/*" style="flex:1"><button class="btn sm" id="a_supbtn">رفع</button></div></div>
         <div class="field"><label>نوعه (الموقع)</label><input id="a_skind" value="${esc(row ? row.site_media_kind || 'image' : 'image')}" list="mkList"></div>
         <div class="field"><label>صورة الغلاف (poster)</label><input id="a_poster" value="${esc(row ? row.poster_path || '' : '')}" dir="ltr"></div>
         <div class="field"><label>المدة (ثانية)</label><input id="a_dur" type="number" value="${row && row.duration_seconds != null ? row.duration_seconds : 5}"></div>
@@ -141,6 +143,19 @@ VIEWS.ads = {
         <div class="field"><label>نوع الضغط</label><input id="a_click" value="${esc(row ? row.click_kind || 'none' : 'none')}" list="ckList"><datalist id="ckList"><option value="none"><option value="product"><option value="category"><option value="url"><option value="app"></datalist></div>
         <div class="field"><label>قيمة الضغط</label><input id="a_clickv" value="${esc(row ? row.click_value || '' : '')}"></div>
       </div>`;
+      const upload = async (fileEl, targetEl, tag) => {
+        const f = $(fileEl).files[0]; if (!f) { toast('اختار ملف الأول'); return; }
+        const nm = tag + '-' + Date.now() + '.' + (f.name.split('.').pop() || 'png');
+        try {
+          const r = await fetch(BUCKET_ADS + encodeURIComponent(nm), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' }, body: f });
+          if (!r.ok) throw new Error((await r.text()).slice(0, 140));
+          $(targetEl).value = nm;
+          if (/^video/i.test(f.type)) $('#a_kind').value = 'video';
+          toast('اترفع: ' + nm + ' — متنساش تحفظ', 'ok');
+        } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
+      };
+      $('#a_upbtn').onclick = () => upload('#a_up', '#a_media', 'ad');
+      $('#a_supbtn').onclick = () => upload('#a_sup', '#a_smedia', 'ad-site');
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {
@@ -152,6 +167,7 @@ VIEWS.ads = {
             status: $('#a_status').value, sort: Number($('#a_sort').value) || 0, starts_at: dv('#a_start'), ends_at: dv('#a_end'),
             click_kind: $('#a_click').value.trim() || 'none', click_value: $('#a_clickv').value.trim() || null
           };
+          if (!body.media_path) throw new Error('ارفع ملف الإعلان الأول (زرار رفع جانب «ملف إعلان التطبيق»)');
           if (row) await api('/rest/v1/ads?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = $('#a_id').value.trim() || ('ad' + Date.now().toString(36)); await api('/rest/v1/ads', { method: 'POST', body, prefer: 'return=minimal' }); }
           m.close(); toast('اتحفظ', 'ok'); v.load();
