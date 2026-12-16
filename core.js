@@ -193,8 +193,13 @@ function route() {
   $('#headSearch').innerHTML = '';
   const view = VIEWS[id];
   setTitle(view.title || '');
-  $('#content').innerHTML = '<div class="empty">جاري التحميل…</div>';
-  view.render($('#content')).catch(e => showErr($('#content'), e));
+  /* عنصر جديد لكل صفحة: أي تحميل قديم لسه شغال بيكتب في العنصر القديم ومش بيبوّظ الصفحة الجديدة */
+  const old = $('#content');
+  const fresh = document.createElement('div');
+  fresh.className = 'content'; fresh.id = 'content';
+  fresh.innerHTML = '<div class="empty">جاري التحميل…</div>';
+  if (old && old.parentNode) old.replaceWith(fresh); else $('#main').appendChild(fresh);
+  view.render(fresh).catch(e => showErr(fresh, e));
 }
 function showErr(el, e) {
   el.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e && e.message ? e.message : e)}
