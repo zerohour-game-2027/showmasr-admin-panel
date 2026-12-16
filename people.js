@@ -15,7 +15,12 @@ const PERMS = {
   staff_manage: 'إدارة الموظفين والصلاحيات',
   support_reply: 'الرد على الدعم',
   support_ratings_edit: 'تعديل وحذف تقييمات الدعم',
-  support_initiate: 'بدء محادثة مع العميل'
+  support_initiate: 'بدء محادثة مع العميل',
+  orders_create: 'إنشاء طلبات جديدة',
+  orders_cancel: 'إلغاء الطلبات',
+  orders_delete: 'حذف الطلبات',
+  site_manage: 'إدارة محتوى الموقع',
+  site_dev: 'أدوات تطوير الموقع'
 };
 const ROLES = {
   owner: { name: 'مالك', desc: 'تحكم كامل في كل حاجة', perms: '*' },
@@ -194,8 +199,10 @@ VIEWS.staff = {
 };
 
 function permsEditor(selected) {
-  return '<div class="grid2" style="gap:6px 18px">' + Object.keys(PERMS).map(p =>
-    `<label class="chk"><input type="checkbox" value="${p}" ${selected.indexOf(p) >= 0 ? 'checked' : ''}> ${esc(PERMS[p])}</label>`).join('') + '</div>';
+  const extra = (selected || []).filter(p => !PERMS[p]);
+  const keys = Object.keys(PERMS).concat(extra);
+  return '<div class="grid2" style="gap:6px 18px">' + keys.map(p =>
+    `<label class="chk"><input type="checkbox" value="${p}" ${selected.indexOf(p) >= 0 ? 'checked' : ''}> ${esc(PERMS[p] || ('صلاحية إضافية: ' + p))}</label>`).join('') + '</div>';
 }
 
 function permModal(user, after) {
