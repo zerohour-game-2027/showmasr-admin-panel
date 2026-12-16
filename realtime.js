@@ -90,13 +90,29 @@ function onSupportRow(rec) {
   const mine = rec && rec.staff_id && S.sess && rec.staff_id === S.sess.user.id;
   if (rec && rec.sender === 'customer' && !mine) {
     beep();
-    if (S.page !== 'support') {
+    if (S.page !== 'support' || !window.__threadLive) {
       SUPPORT_UNREAD++;
       renderNav();
       document.title = '(' + SUPPORT_UNREAD + ') ' + BASE_TITLE;
     }
+    refreshSupportBadge();
   }
   if (typeof window.__supportLive === 'function') window.__supportLive(rec, mine);
+}
+
+/* العداد الأحمر = عدد الرسايل غير المقروءة من السيرفر، مش عدد الرسايل اللي وصلت وإنت واقف */
+let __badgeT = null;
+function refreshSupportBadge() {
+  clearTimeout(__badgeT);
+  __badgeT = setTimeout(async () => {
+    try {
+      const th = await rpc('admin_support_threads');
+      const n = (th || []).reduce((a, t) => a + (Number(t.unread != null ? t.unread : (t.unread_admin || 0)) || 0), 0);
+      SUPPORT_UNREAD = n;
+      renderNav();
+      document.title = n ? '(' + n + ') ' + BASE_TITLE : BASE_TITLE;
+    } catch (e) { }
+  }, 700);
 }
 
 function startRealtime() {

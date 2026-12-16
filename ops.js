@@ -160,6 +160,9 @@ VIEWS.support = {
           threads = (threads || []).map(t => Object.assign({ user_id: t.user_id }, t));
         }
         threads = threads || [];
+        SUPPORT_UNREAD = threads.reduce((a, t) => a + (Number(t.unread != null ? t.unread : (t.unread_admin || 0)) || 0), 0);
+        renderNav();
+        document.title = SUPPORT_UNREAD ? '(' + SUPPORT_UNREAD + ') ' + BASE_TITLE : BASE_TITLE;
         const only = $('#sOpenOnly').checked;
         const rows = threads.filter(t => !only || !t.closed_at);
         box.innerHTML = rows.length ? `<table><thead><tr><th>العميل</th><th>النوع</th><th>الحالة</th><th>آخر رسالة</th><th>آخر وقت</th><th>غير مقروء</th><th>فتح</th></tr></thead><tbody>` +
@@ -180,6 +183,7 @@ VIEWS.support = {
         box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => supportOpen(b.getAttribute('data-t'), b.getAttribute('data-s'), b.getAttribute('data-n')));
       } catch (e) { showErr(box, e); }
     }
+    window.__supportReload = load;
     $('#sOpenOnly').onchange = load;
     $('#sReload').onclick = load;
     load();
@@ -187,7 +191,9 @@ VIEWS.support = {
 };
 
 async function supportOpen(userId, sessionId, whoName) {
-  const m = modal({ title: 'محادثة دعم', wide: true, footer: false });
+  if (window.__dock && window.__dock.close) { try { window.__dock.close(); } catch (e) { } }
+  const m = dock({ title: 'محادثة دعم' });
+  window.__dock = m;
   m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
   if (!sessionId) {
     try {
@@ -206,17 +212,22 @@ async function supportOpen(userId, sessionId, whoName) {
   function langHint() {
     const el = m.body.querySelector('#langHint'); if (!el) return;
     el.style.display = '';
-    if (custLang === 'en') { el.className = 'pill warn'; el.textContent = 'العميل بيكتب إنجليزي — ارد بالإنجليزي'; }
+    if (custLang === 'en') { el.className = 'pill warn'; el.textContent = 'العميل بيكتب إنجليزي'; }
     else if (custLang === 'ar') { el.className = 'pill ok'; el.textContent = 'العميل بيكتب عربي'; }
     else { el.className = 'pill'; el.style.display = 'none'; }
   }
   function typingHint() {
-    const t = m.body.querySelector('#replyBody'), w = m.body.querySelector('#langWarn');
+    const t = m.foot.querySelector('#replyBody'), w = m.foot.querySelector('#langWarn');
     if (!t || !w) return;
     const l = langOf(t.value);
     w.textContent = (targetLang && l && l !== targetLang)
       ? 'انت كاتب بـ' + LANG_LABEL[l] + ' واللغة المختارة للعميل ' + LANG_LABEL[targetLang] + ' — السيرفر هيترجم.'
       : '';
+  }
+  function paintLang() {
+    const b = m.foot.querySelector('#langBtn'); if (!b) return;
+    b.innerHTML = 'اللغة: <b>' + (targetLang === 'en' ? 'English' : 'عربي') + '</b>';
+    b.title = HAS_REPLY_LANG ? 'لغة الرد بتتبعت في reply_lang' : 'reply_lang مش متاح — الترجمة بتمشي على لغة آخر رسالة من العميل';
   }
 
   async function draw() {
@@ -226,32 +237,25 @@ async function supportOpen(userId, sessionId, whoName) {
     try { msgs = await api('/rest/v1/support_messages?' + f.join('&')); } catch (e) { msgs = []; }
     const lastCust = msgs.slice().reverse().find(x => x.sender !== 'admin');
     custLang = lastCust ? langOf(lastCust.body) : null;
-    m.body.innerHTML = `
-      <div class="panel" style="margin-bottom:12px"><div class="bar"><b>${esc(whoName || custName(userId))}</b>
-        <span id="langHint" class="pill" style="margin-inline-start:8px;display:none"></span><div class="sp"></div>
-        <button class="btn sm" id="sClose">إنهاء المحادثة</button></div>
-        <div style="max-height:46vh;overflow:auto;padding:12px 14px" id="msgBox">
-          ${msgs.length ? msgs.map(msgBubble).join('') : '<div class="empty">مفيش رسائل</div>'}
-        </div></div>
-      <div class="field"><label>رد</label><textarea id="replyBody" placeholder="اكتب الرد…"></textarea>
-        <small id="langWarn" style="color:#b54708"></small></div>
-      <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
-        <button class="btn primary" id="sendReply">إرسال</button>
-        <button class="btn" id="langBtn" title="لغة الرد اللي بتتبعت للعميل"></button>
-        <div class="sp" style="flex:1"></div><button class="btn" id="closeModal">إغلاق</button></div>`;
-    langHint();
     if (!targetLang) targetLang = custLang || 'ar';
-    const paintLang = () => { const b = m.body.querySelector('#langBtn'); if (b) b.innerHTML = 'اللغة: <b>' + (targetLang === 'en' ? 'English' : 'عربي') + '</b>'; };
-    paintLang();
-    const lb = m.body.querySelector('#langBtn');
-    if (lb) lb.onclick = () => { targetLang = targetLang === 'en' ? 'ar' : 'en'; paintLang(); };
-    if (lb) lb.title = HAS_REPLY_LANG ? 'لغة الرد بتتبعت في reply_lang' : 'reply_lang مش متاح — الترجمة بتمشي على لغة آخر رسالة من العميل';
-    const mb = $('#msgBox'); if (mb) mb.scrollTop = mb.scrollHeight;
-    const ta = m.body.querySelector('#replyBody');
+    m.el.querySelector('.dock-head b').textContent = whoName || custName(userId);
+    m.body.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <span id="langHint" class="pill" style="display:none"></span><div style="flex:1"></div>
+        <button class="btn sm" id="sClose">إنهاء المحادثة</button></div>
+      <div id="msgBox">${msgs.length ? msgs.map(msgBubble).join('') : '<div class="empty">مفيش رسائل</div>'}</div>`;
+    m.foot.innerHTML = `<div class="field"><textarea id="replyBody" placeholder="اكتب الرد…" style="min-height:64px"></textarea>
+        <small id="langWarn" style="color:#b54708"></small></div>
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+        <button class="btn primary" id="sendReply">إرسال</button>
+        <button class="btn" id="langBtn"></button><div style="flex:1"></div>
+        <span class="muted" style="font-size:11.5px">Ctrl+Enter</span></div>`;
+    langHint(); paintLang();
+    const mb = m.body.querySelector('#msgBox'); if (mb) mb.scrollTop = mb.scrollHeight;
+    const ta = m.foot.querySelector('#replyBody');
     ta.oninput = typingHint;
-    ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#sendReply').click(); };
-    $('#closeModal').onclick = () => { window.__threadLive = null; m.close(); };
-    $('#sendReply').onclick = async () => {
+    ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) m.foot.querySelector('#sendReply').click(); };
+    m.foot.querySelector('#langBtn').onclick = () => { targetLang = targetLang === 'en' ? 'ar' : 'en'; paintLang(); typingHint(); };
+    m.foot.querySelector('#sendReply').onclick = async () => {
       const body = ta.value.trim();
       if (!body) { toast('اكتب الرد الأول'); return; }
       try {
@@ -259,13 +263,14 @@ async function supportOpen(userId, sessionId, whoName) {
         if (HAS_REPLY_LANG) payload.reply_lang = targetLang || 'ar';
         await api('/rest/v1/support_messages', { method: 'POST', prefer: 'return=minimal', body: payload });
         toast('اتبعت', 'ok'); ta.value = ''; typingHint(); await draw();
+        if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload();
       } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
     };
-    $('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
-      try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); window.__threadLive = null; m.close(); route(); }
+    m.body.querySelector('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
+      try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); window.__threadLive = null; m.close(); refreshSupportBadge(); if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload(); }
       catch (e) { toast('فشل: ' + e.message, 'bad'); }
     }, 'إنهاء');
-    try { await rpc('support_mark_read', { p_user: userId }); } catch (e) { }
+    try { await rpc('support_mark_read', { p_user: userId }); refreshSupportBadge(); } catch (e) { }
   }
 
   /* رسالة جديدة والمحادثة مفتوحة: تتضاف على طول من غير ما تمسح اللي الموظف بيكتبه */
@@ -280,6 +285,7 @@ async function supportOpen(userId, sessionId, whoName) {
     if (rec.sender !== 'admin') { const l = langOf(rec.body); if (l) { custLang = l; langHint(); typingHint(); } }
     if (rec.sender === 'customer') { try { rpc('support_mark_read', { p_user: userId }); } catch (e) { } }
   };
+  m.el.addEventListener('remove', () => { window.__threadLive = null; });
   await draw();
 }
 

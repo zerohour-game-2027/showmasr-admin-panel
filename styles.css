@@ -142,3 +142,13 @@ td.num{font-variant-numeric:tabular-nums}
   .grid2,.grid3{grid-template-columns:1fr}
   .content{padding:14px}
 }
+
+/* docked support chat (messenger-style) */
+.dock{position:fixed;bottom:0;left:16px;width:420px;max-width:calc(100vw - 32px);height:min(74vh,660px);background:#fff;border:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -8px 34px rgba(16,24,40,.18);display:flex;flex-direction:column;z-index:60}
+.dock.wide{width:min(780px,calc(100vw - 32px));height:min(88vh,840px)}
+.dock-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:#fbfcfd;border-radius:14px 14px 0 0}
+.dock-head b{font-size:13.5px}
+.dock-body{flex:1;overflow:auto;padding:10px 12px;background:#fff}
+.dock-foot{padding:10px 12px;border-top:1px solid var(--line);background:#fbfcfd}
+.dock .x{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#667085}
+@media(max-width:680px){.dock{left:0;right:0;width:auto;height:82vh}}

@@ -168,6 +168,23 @@ function modal(opts) {
   const foot = bg.querySelector('.mf');
   return { bg, body: box, foot, close };
 }
+function dock(opts) {
+  const root = $('#modalRoot');
+  const el = document.createElement('div');
+  el.className = 'dock' + (opts && opts.wide ? ' wide' : '');
+  el.innerHTML = `<div class="dock-head"><b>${esc((opts && opts.title) || '')}</b><span class="sp" style="flex:1"></span>
+      <button class="btn sm" data-a="wide" title="تكبير/تصغير">⤢</button>
+      <button class="x" data-a="close" aria-label="إغلاق">×</button></div>
+    <div class="dock-body"></div><div class="dock-foot"></div>`;
+  root.appendChild(el);
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  el.querySelector('[data-a=close]').onclick = close;
+  el.querySelector('[data-a=wide]').onclick = () => el.classList.toggle('wide');
+  return { el, body: el.querySelector('.dock-body'), foot: el.querySelector('.dock-foot'), close };
+}
+
 function confirmBox(msg, onYes, yesLabel) {
   const m = modal({ title: 'تأكيد' });
   m.body.innerHTML = `<p style="margin:0">${esc(msg)}</p>`;
@@ -187,7 +204,7 @@ function route() {
   const [page, qs] = h.split('?');
   const id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
   S.page = id; S.query = {};
-  if (id === 'support') { SUPPORT_UNREAD = 0; document.title = BASE_TITLE; }
+
   if (qs) qs.split('&').forEach(kv => { const [k, v] = kv.split('='); S.query[decodeURIComponent(k)] = decodeURIComponent(v || ''); });
   renderNav();
   $('#headSearch').innerHTML = '';
