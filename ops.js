@@ -165,6 +165,13 @@ VIEWS.support = {
 async function supportOpen(userId, sessionId) {
   const m = modal({ title: 'محادثة دعم', wide: true, footer: false });
   m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
+  if (!sessionId) {
+    try {
+      const rows = await api('/rest/v1/sm_support_sessions?select=id,opened_at,closed_at&user_id=eq.' + encodeURIComponent(userId) + '&order=opened_at.desc&limit=5');
+      const open = (rows || []).find(r => !r.closed_at) || (rows || [])[0];
+      if (open) sessionId = open.id;
+    } catch (e) { }
+  }
   async function draw() {
     const f = ['select=*', 'user_id=eq.' + encodeURIComponent(userId), 'order=created_at.asc', 'limit=300'];
     if (sessionId) f.push('session_id=eq.' + encodeURIComponent(sessionId));
