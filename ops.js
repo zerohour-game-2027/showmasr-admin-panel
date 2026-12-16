@@ -198,6 +198,10 @@ async function supportOpen(userId, sessionId, whoName) {
   }
   let custLang = null;
   let targetLang = null;
+  /* reply_lang: العمود اللي صاحب الداتابيز بيقراه للترجمة. لو مش موجود بنبعتهوش والترجمة بتمشي على لغة العميل لوحدها. */
+  let HAS_REPLY_LANG = null;
+  try { await api('/rest/v1/support_messages?select=reply_lang&limit=1'); HAS_REPLY_LANG = true; }
+  catch (e) { HAS_REPLY_LANG = false; }
 
   function langHint() {
     const el = m.body.querySelector('#langHint'); if (!el) return;
@@ -241,6 +245,7 @@ async function supportOpen(userId, sessionId, whoName) {
     paintLang();
     const lb = m.body.querySelector('#langBtn');
     if (lb) lb.onclick = () => { targetLang = targetLang === 'en' ? 'ar' : 'en'; paintLang(); };
+    if (lb) lb.title = HAS_REPLY_LANG ? 'لغة الرد بتتبعت في reply_lang' : 'reply_lang مش متاح — الترجمة بتمشي على لغة آخر رسالة من العميل';
     const mb = $('#msgBox'); if (mb) mb.scrollTop = mb.scrollHeight;
     const ta = m.body.querySelector('#replyBody');
     ta.oninput = typingHint;
@@ -250,10 +255,9 @@ async function supportOpen(userId, sessionId, whoName) {
       const body = ta.value.trim();
       if (!body) { toast('اكتب الرد الأول'); return; }
       try {
-        await api('/rest/v1/support_messages', {
-          method: 'POST', prefer: 'return=minimal',
-          body: { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false, body_tr_lang: targetLang || 'ar' }
-        });
+        const payload = { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false };
+        if (HAS_REPLY_LANG) payload.reply_lang = targetLang || 'ar';
+        await api('/rest/v1/support_messages', { method: 'POST', prefer: 'return=minimal', body: payload });
         toast('اتبعت', 'ok'); ta.value = ''; typingHint(); await draw();
       } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
     };
