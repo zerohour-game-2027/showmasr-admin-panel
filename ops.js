@@ -119,15 +119,37 @@ async function orderOpen(id) {
 }
 
 /* ---------- support ---------- */
+function msgBubble(x) {
+  return `<div class="bubble" style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
+    <div style="max-width:78%;background:${x.sender === 'admin' ? '#eef2f6' : '#fff4e8'};border:1px solid var(--line);border-radius:10px;padding:8px 11px">
+      <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}${langOf(x.body) === 'en' ? ' · <span class="pill">EN</span>' : ''}</div>
+      <div style="white-space:pre-wrap">${esc(x.body || '')}</div>
+      ${x.attachment ? `<div style="margin-top:6px"><a href="${SB}/storage/v1/object/public/support/${encodeURIComponent(x.attachment)}" target="_blank" rel="noopener">${esc(x.attachment_name || 'مرفق')}</a></div>` : ''}
+    </div></div>`;
+}
+
 VIEWS.support = {
   title: 'الدعم',
   async render(el) {
-    el.innerHTML = `<div class="panel"><div class="bar"><b>صندوق الدعم</b><div class="sp"></div>
+    el.innerHTML = `<div class="panel"><div class="bar"><b>صندوق الدعم</b><span id="rtPill" class="pill">بيتصل…</span><div class="sp"></div>
       <label class="chk"><input type="checkbox" id="sOpenOnly" checked> المفتوح بس</label>
-      <span class="muted" style="font-size:12px">تحديث تلقائي كل ٣٠ ثانية</span>
       <button class="btn sm" id="sReload">تحديث</button></div><div id="slist"></div></div>`;
     const box = $('#slist');
     let threads = [];
+    function paintRt(state) {
+      const p = $('#rtPill'); if (!p) return;
+      if (state === 'live') { p.className = 'pill ok'; p.textContent = 'مباشر'; }
+      else if (state === 'error') { p.className = 'pill bad'; p.textContent = 'الريل تايم واقف — تحديث تلقائي'; }
+      else if (state === 'down') { p.className = 'pill warn'; p.textContent = 'بيحاول يتصل…'; }
+      else { p.className = 'pill'; p.textContent = 'بيتصل…'; }
+    }
+    paintRt(RT.joined ? 'live' : 'connecting');
+    window.__rtStatus = paintRt;
+    let reloadT = null;
+    window.__supportLive = () => { if (S.page !== 'support') return; clearTimeout(reloadT); reloadT = setTimeout(load, 500); };
+    /* شبكة أمان بس: تحديث كل دقيقة لو الريل تايم مش شغال */
+    window.__pageTimer = setInterval(() => { if (!RT.joined && !document.querySelector('.modal-bg')) load(); }, 60000);
+
     async function load() {
       box.innerHTML = '<div class="empty">جاري التحميل…</div>';
       try {
@@ -148,7 +170,7 @@ VIEWS.support = {
             return `<tr><td><b>${esc(who)}</b><div class="muted mono">${esc(sub)}</div></td>
               <td>${esc(t.kind || '')}</td>
               <td>${t.closed_at ? '<span class="pill">مقفول</span>' : '<span class="pill ok">مفتوح</span>'}${t.solved ? ' <span class="pill info">محلول</span>' : ''}</td>
-              <td style="max-width:320px"><div class="muted" style="font-size:12px">${esc(t.last_sender === 'admin' ? 'فريق شومصر' : (t.last_sender === 'customer' ? 'العميل' : ''))}</div>${esc(String(last).slice(0, 90))}</td>
+              <td style="max-width:320px"><div class="muted" style="font-size:12px">${esc(t.last_sender === 'admin' ? 'فريق شومصر' : (t.last_sender === 'customer' ? 'العميل' : ''))}${langOf(last) === 'en' ? ' · <span class="pill">EN</span>' : ''}</div>${esc(String(last).slice(0, 90))}</td>
               <td class="nowrap">${dt(t.last_at || t.last_message_at || t.opened_at)}</td>
               <td class="num">${unread ? '<span class="pill bad">' + unread + '</span>' : ''}</td>
               <td class="row-actions"><button class="btn sm" data-t="${esc(t.user_id)}" data-n="${esc(who)}" data-s="${esc(t.id || '')}">فتح</button></td></tr>`;
@@ -160,7 +182,6 @@ VIEWS.support = {
     $('#sOpenOnly').onchange = load;
     $('#sReload').onclick = load;
     load();
-    window.__pageTimer = setInterval(() => { if (!document.querySelector('.modal-bg')) load(); }, 30000);
   }
 };
 
@@ -174,43 +195,77 @@ async function supportOpen(userId, sessionId, whoName) {
       if (open) sessionId = open.id;
     } catch (e) { }
   }
+  let custLang = null;
+
+  function langHint() {
+    const el = m.body.querySelector('#langHint'); if (!el) return;
+    el.style.display = '';
+    if (custLang === 'en') { el.className = 'pill warn'; el.textContent = 'العميل بيكتب إنجليزي — ارد بالإنجليزي'; }
+    else if (custLang === 'ar') { el.className = 'pill ok'; el.textContent = 'العميل بيكتب عربي'; }
+    else { el.className = 'pill'; el.style.display = 'none'; }
+  }
+  function typingHint() {
+    const t = m.body.querySelector('#replyBody'), w = m.body.querySelector('#langWarn');
+    if (!t || !w) return;
+    const l = langOf(t.value);
+    w.textContent = (custLang && l && l !== custLang)
+      ? 'الرد ده بـ' + LANG_LABEL[l] + ' والعميل بيكتب ' + LANG_LABEL[custLang] + ' — اتأكد إن ده المقصود.'
+      : '';
+  }
+
   async function draw() {
     const f = ['select=*', 'user_id=eq.' + encodeURIComponent(userId), 'order=created_at.asc', 'limit=300'];
     if (sessionId) f.push('session_id=eq.' + encodeURIComponent(sessionId));
     let msgs = [];
     try { msgs = await api('/rest/v1/support_messages?' + f.join('&')); } catch (e) { msgs = []; }
+    const lastCust = msgs.slice().reverse().find(x => x.sender !== 'admin');
+    custLang = lastCust ? langOf(lastCust.body) : null;
     m.body.innerHTML = `
-      <div class="panel" style="margin-bottom:12px"><div class="bar"><b>${esc(whoName || custName(userId))}</b><div class="sp"></div>
+      <div class="panel" style="margin-bottom:12px"><div class="bar"><b>${esc(whoName || custName(userId))}</b>
+        <span id="langHint" class="pill" style="margin-inline-start:8px;display:none"></span><div class="sp"></div>
         <button class="btn sm" id="sClose">إنهاء المحادثة</button></div>
         <div style="max-height:46vh;overflow:auto;padding:12px 14px" id="msgBox">
-          ${msgs.length ? msgs.map(x => `<div style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
-            <div style="max-width:78%;background:${x.sender === 'admin' ? '#eef2f6' : '#fff4e8'};border:1px solid var(--line);border-radius:10px;padding:8px 11px">
-              <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}</div>
-              <div style="white-space:pre-wrap">${esc(x.body || '')}</div>
-              ${x.attachment ? `<div style="margin-top:6px"><a href="${SB}/storage/v1/object/public/support/${encodeURIComponent(x.attachment)}" target="_blank" rel="noopener">${esc(x.attachment_name || 'مرفق')}</a></div>` : ''}
-            </div></div>`).join('') : '<div class="empty">مفيش رسائل</div>'}
+          ${msgs.length ? msgs.map(msgBubble).join('') : '<div class="empty">مفيش رسائل</div>'}
         </div></div>
-      <div class="field"><label>رد</label><textarea id="replyBody" placeholder="اكتب الرد…"></textarea></div>
+      <div class="field"><label>رد</label><textarea id="replyBody" placeholder="اكتب الرد…"></textarea>
+        <small id="langWarn" style="color:#b54708"></small></div>
       <div style="display:flex;gap:10px;margin-top:10px"><button class="btn primary" id="sendReply">إرسال</button><div class="sp" style="flex:1"></div><button class="btn" id="closeModal">إغلاق</button></div>`;
-    $('#closeModal').onclick = m.close;
+    langHint();
     const mb = $('#msgBox'); if (mb) mb.scrollTop = mb.scrollHeight;
+    const ta = m.body.querySelector('#replyBody');
+    ta.oninput = typingHint;
+    ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#sendReply').click(); };
+    $('#closeModal').onclick = () => { window.__threadLive = null; m.close(); };
     $('#sendReply').onclick = async () => {
-      const body = $('#replyBody').value.trim();
+      const body = ta.value.trim();
       if (!body) { toast('اكتب الرد الأول'); return; }
       try {
         await api('/rest/v1/support_messages', {
           method: 'POST', prefer: 'return=minimal',
           body: { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false }
         });
-        toast('اتبعت', 'ok'); await draw();
+        toast('اتبعت', 'ok'); ta.value = ''; typingHint(); await draw();
       } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
     };
     $('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
-      try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); m.close(); route(); }
+      try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); window.__threadLive = null; m.close(); route(); }
       catch (e) { toast('فشل: ' + e.message, 'bad'); }
     }, 'إنهاء');
     try { await rpc('support_mark_read', { p_user: userId }); } catch (e) { }
   }
+
+  /* رسالة جديدة والمحادثة مفتوحة: تتضاف على طول من غير ما تمسح اللي الموظف بيكتبه */
+  window.__threadLive = (rec) => {
+    if (!rec) return;
+    if (sessionId && rec.session_id && rec.session_id !== sessionId) return;
+    if (rec.user_id && rec.user_id !== userId) return;
+    const mb = m.body.querySelector('#msgBox'); if (!mb) return;
+    if (mb.querySelector('.empty')) mb.innerHTML = '';
+    mb.insertAdjacentHTML('beforeend', msgBubble(rec));
+    mb.scrollTop = mb.scrollHeight;
+    if (rec.sender !== 'admin') { const l = langOf(rec.body); if (l) { custLang = l; langHint(); typingHint(); } }
+    if (rec.sender === 'customer') { try { rpc('support_mark_read', { p_user: userId }); } catch (e) { } }
+  };
   await draw();
 }
 

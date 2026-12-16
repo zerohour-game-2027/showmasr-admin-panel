@@ -147,7 +147,7 @@ VIEWS.staff = {
       try {
         const [st, inv] = await Promise.all([
           api('/rest/v1/profiles?select=id,name,email,phone,role,permissions,created_at&role=neq.customer&order=created_at.asc'),
-          api('/rest/v1/staff_invites?select=id,label,role,perms,created_at&claimed_by=is.null&order=created_at.desc').catch(() => [])
+          api('/rest/v1/staff_invites?select=id,label,role,permissions,created_at&claimed_by=is.null&order=created_at.desc').catch(() => [])
         ]);
         STAFF = st || []; INVITES = inv || [];
         draw(); drawInvites();

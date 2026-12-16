@@ -1,0 +1,116 @@
+/* ShowMasr admin panel — live updates (Supabase Realtime over WebSocket) */
+const RT = {
+  ws: null, ref: 1, hbTimer: null, table: null, retry: 0, joined: false, onRow: null, onStatus: null,
+  start(table, onRow, onStatus) {
+    this.stop();
+    this.table = table; this.onRow = onRow; this.onStatus = onStatus || null; this.retry = 0;
+    this.open();
+  },
+  stop() {
+    this.table = null;
+    clearInterval(this.hbTimer); this.hbTimer = null;
+    if (this.ws) { try { this.ws.onclose = null; this.ws.close(); } catch (e) { } this.ws = null; }
+    this.joined = false;
+  },
+  open() {
+    if (!this.table) return;
+    const url = 'wss://lxurfcqzxcszkodlatls.supabase.co/realtime/v1/websocket?apikey=' + KEY + '&vsn=1.0.0';
+    let ws;
+    try { ws = new WebSocket(url); } catch (e) { this.retryLater(); return; }
+    this.ws = ws;
+    ws.onopen = () => { this.retry = 0; this.join(); };
+    ws.onmessage = (ev) => this.handle(ev.data);
+    ws.onerror = () => { };
+    ws.onclose = () => {
+      this.joined = false;
+      clearInterval(this.hbTimer); this.hbTimer = null;
+      if (this.onStatus) this.onStatus('down');
+      this.retryLater();
+    };
+  },
+  join() {
+    const tok = (S.sess && S.sess.access_token) || null;
+    const msg = {
+      topic: 'realtime:' + this.table, event: 'phx_join',
+      payload: {
+        config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [{ event: 'INSERT', schema: 'public', table: this.table }] },
+        access_token: tok
+      },
+      ref: String(++this.ref)
+    };
+    try { this.ws.send(JSON.stringify(msg)); } catch (e) { }
+    clearInterval(this.hbTimer);
+    this.hbTimer = setInterval(() => {
+      try { this.ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++this.ref) })); } catch (e) { }
+    }, 25000);
+  },
+  handle(raw) {
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    if (m.event === 'phx_reply' && m.payload) {
+      if (m.payload.status === 'ok' && !this.joined) { this.joined = true; if (this.onStatus) this.onStatus('live'); }
+      else if (m.payload.status === 'error') { if (this.onStatus) this.onStatus('error', m.payload); }
+      return;
+    }
+    if (m.event === 'postgres_changes') {
+      const p = m.payload || {};
+      const rec = (p.data && p.data.record) || p.record || null;
+      if (rec && this.onRow) this.onRow(rec);
+    }
+  },
+  retryLater() {
+    if (!this.table) return;
+    this.retry++;
+    const d = Math.min(30000, 800 * Math.pow(2, Math.min(this.retry, 5)));
+    setTimeout(() => {
+      if (this.table && (!this.ws || this.ws.readyState > 1)) this.open();
+    }, d);
+  }
+};
+
+/* ---------- live support notifications ---------- */
+let SUPPORT_UNREAD = 0;
+const BASE_TITLE = 'لوحة إدارة ShowMasr';
+
+function beep() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    const ctx = beep.ctx || (beep.ctx = new C());
+    if (ctx.state === 'suspended') ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.value = 0.07;
+    o.connect(g); g.connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.16);
+  } catch (e) { }
+}
+
+function onSupportRow(rec) {
+  const mine = rec && rec.staff_id && S.sess && rec.staff_id === S.sess.user.id;
+  if (rec && rec.sender === 'customer' && !mine) {
+    beep();
+    if (S.page !== 'support') {
+      SUPPORT_UNREAD++;
+      renderNav();
+      document.title = '(' + SUPPORT_UNREAD + ') ' + BASE_TITLE;
+    }
+  }
+  if (typeof window.__supportLive === 'function') window.__supportLive(rec, mine);
+}
+
+function startRealtime() {
+  RT.start('support_messages', onSupportRow, (state, payload) => {
+    if (typeof window.__rtStatus === 'function') window.__rtStatus(state, payload);
+  });
+}
+
+/* ---------- language of a message ---------- */
+function langOf(s) {
+  const t = String(s || '');
+  const ar = (t.match(/[\u0600-\u06FF]/g) || []).length;
+  const la = (t.match(/[A-Za-z]/g) || []).length;
+  if (!ar && !la) return null;
+  return ar >= la ? 'ar' : 'en';
+}
+const LANG_LABEL = { ar: 'عربي', en: 'إنجليزي' };

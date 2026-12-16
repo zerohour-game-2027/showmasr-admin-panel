@@ -123,8 +123,10 @@ const NAV = [
 ];
 function renderNav() {
   const nav = $('#nav');
-  nav.innerHTML = NAV.filter(n => !n.perm || can(n.perm)).map(n =>
-    `<a href="#/${n.id}" data-p="${n.id}" class="${S.page === n.id ? 'on' : ''}"><span class="ico">${n.ico}</span>${esc(n.label)}</a>`).join('');
+  nav.innerHTML = NAV.filter(n => !n.perm || can(n.perm)).map(n => {
+    const badge = (n.id === 'support' && SUPPORT_UNREAD > 0) ? `<span class="pill bad" style="margin-inline-start:6px">${SUPPORT_UNREAD}</span>` : '';
+    return `<a href="#/${n.id}" data-p="${n.id}" class="${S.page === n.id ? 'on' : ''}"><span class="ico">${n.ico}</span>${esc(n.label)}${badge}</a>`;
+  }).join('');
   const p = S.profile || {};
   $('#who').innerHTML = `<b>${esc(p.name || p.email || 'موظف')}</b>
     <span class="muted" style="color:#8b95a3">${esc(p.role || '')} ${S.perms.length ? '· ' + S.perms.length + ' صلاحية' : ''}</span>
@@ -133,6 +135,7 @@ function renderNav() {
   $('#logoutBtn').onclick = doLogout;
 }
 async function doLogout() {
+  try { RT.stop(); } catch (e) { }
   try { await api('/auth/v1/logout', { method: 'POST' }); } catch (e) { }
   clearSess(); showLogin('');
 }
@@ -145,6 +148,7 @@ function showLogin(err) {
 function showApp() {
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
   renderNav(); route();
+  startRealtime();
 }
 function setTitle(t) { $('#pageTitle').textContent = t; }
 
@@ -178,10 +182,12 @@ function confirmBox(msg, onYes, yesLabel) {
 const VIEWS = {};
 function route() {
   if (window.__pageTimer) { clearInterval(window.__pageTimer); window.__pageTimer = null; }
+  window.__supportLive = null; window.__threadLive = null;
   const h = (location.hash || '#/dashboard').replace(/^#\//, '');
   const [page, qs] = h.split('?');
   const id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
   S.page = id; S.query = {};
+  if (id === 'support') { SUPPORT_UNREAD = 0; document.title = BASE_TITLE; }
   if (qs) qs.split('&').forEach(kv => { const [k, v] = kv.split('='); S.query[decodeURIComponent(k)] = decodeURIComponent(v || ''); });
   renderNav();
   $('#headSearch').innerHTML = '';
