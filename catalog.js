@@ -20,6 +20,8 @@ function priceOf(p) {
 }
 
 const PROD_FIXED_CATS = ['تغليف', 'طباعة', 'دعاية'];
+/* المنتج بيخزّن اسم القسم نفسه (زي تطبيق الإدارة بالظبط)، لو القيمة كود قسم بنحوّلها للاسم */
+const catLabel = (v) => { const t = String(v || '').trim(); if (!t) return ''; const c = (CATS.list || []).find(x => x.id === t || x.name === t); return c ? c.name : t; };
 const FOLD_OPEN = {};
 
 VIEWS.products = {
@@ -61,7 +63,7 @@ async function drawFolders(box, q) {
   try { rows = await api('/rest/v1/products?' + f.join('&')); }
   catch (e) { box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; return; }
   const map = {}, order = [];
-  rows.forEach(p => { const c = (p.cat || '').trim() || 'من غير تصنيف'; if (!map[c]) { map[c] = []; order.push(c); } map[c].push(p); });
+  rows.forEach(p => { const c = catLabel(p.cat) || 'من غير تصنيف'; if (!map[c]) { map[c] = []; order.push(c); } map[c].push(p); });
   const fixed = PROD_FIXED_CATS.filter(c => map[c]);
   const rest = order.filter(c => fixed.indexOf(c) < 0).sort((a, b) => String(a).localeCompare(String(b), 'ar'));
   const cats = fixed.concat(rest);
@@ -121,7 +123,11 @@ async function productEditor(id) {
     p = row;
     try { mats = await api('/rest/v1/product_materials?select=*&product_id=eq.' + encodeURIComponent(id) + '&order=sort.asc'); } catch (e) { mats = []; }
   }
-  const catOpts = CATS.list.map(c => `<option value="${esc(c.id)}" ${p.cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  const catVals = [];
+  CATS.list.forEach(c => { const n = c.name || c.id; if (catVals.indexOf(n) < 0) catVals.push(n); });
+  const curCat = catLabel(p.cat);
+  if (curCat && catVals.indexOf(curCat) < 0) catVals.push(curCat);
+  const catOpts = catVals.map(n => `<option value="${esc(n)}" ${curCat === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const grpOpts = ['<option value="">— بدون —</option>'].concat(CATS.groups.map(g => `<option value="${esc(g.id)}" ${p.group_id === g.id ? 'selected' : ''}>${esc(g.cat)} / ${esc(g.name)}</option>`)).join('');
   const jv = (v) => { try { return JSON.stringify(v == null ? null : v, null, 0) || ''; } catch (e) { return ''; } };
   const arrv = (a) => Array.isArray(a) ? a.join('، ') : '';

@@ -34,18 +34,19 @@ VIEWS.categories = {
       const m = modal({ title: row ? 'تعديل قسم' : 'قسم جديد' });
       m.body.innerHTML = `<div class="grid2">
         <div class="field"><label>الاسم *</label><input id="c_name" value="${esc(row ? row.name : '')}"></div>
-        <div class="field"><label>الكود (id) *</label><input id="c_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''}></div>
+        <div class="field"><label>الكود (id)</label><input id="c_id" value="${esc(row ? row.id : 'هيتكتب زي الاسم بالظبط')}" disabled></div>
         <div class="field"><label>الترتيب</label><input id="c_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
         <div class="field"><label>صورة القسم</label><input id="c_img" value="${esc(row && row.image_url ? row.image_url : '')}" dir="ltr"></div>
       </div>
-      ${row ? '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">تنبيه: المنتجات مخزّنة باسم القسم نفسه، فتغيير الاسم هنا مش بيعيد تسمية المنتجات القديمة — الأفضل تسيب الاسم زي ما هو وتغيّر الصورة أو الترتيب.</div>' : ''}<label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
+      ${row ? '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">تنبيه: المنتجات مخزّنة باسم القسم نفسه، فتغيير الاسم هنا مش بيعيد تسمية المنتجات القديمة — الأفضل تسيب الاسم زي ما هو وتغيّر الصورة أو الترتيب.</div>'
+        : '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">كود القسم بيتكتب زي الاسم بالظبط، عشان المنتج يتخزن بنفس القسم اللي تطبيق الإدارة والتطبيق بيقراه. الأقسام الثلاثة الأساسية (تغليف · طباعة · دعاية) هي اللي تطبيق الإدارة بيعرضها في اختيار القسم.</div>'}<label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {
           const body = { name: $('#c_name').value.trim(), sort: Number($('#c_sort').value) || 0, visible: $('#c_vis').checked, image_url: $('#c_img').value.trim() || null };
           if (!body.name) throw new Error('الاسم مطلوب');
           if (row) await api('/rest/v1/categories?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
-          else { body.id = $('#c_id').value.trim() || body.name; await api('/rest/v1/categories', { method: 'POST', body, prefer: 'return=minimal' }); }
+          else { body.id = body.name; await api('/rest/v1/categories', { method: 'POST', body, prefer: 'return=minimal' }); }
           m.close(); toast('اتحفظ', 'ok'); CATS.list = []; c.load(); g.load();
         } catch (e) { toast('فشل: ' + e.message, 'bad'); }
       };

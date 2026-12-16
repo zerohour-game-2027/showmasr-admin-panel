@@ -120,11 +120,19 @@ async function orderOpen(id) {
 
 /* ---------- support ---------- */
 function msgBubble(x) {
+  const orig = String(x.body || '');
+  const tr = (x.body_tr && String(x.body_tr).trim() && String(x.body_tr).trim() !== orig.trim()) ? String(x.body_tr) : null;
+  /* لغة الرسالة الأصلية: من النص نفسه، ولو مش واضح من لغة الترجمة */
+  const detected = (typeof langOf === 'function') ? langOf(orig) : null;
+  const fromLang = detected || (x.body_tr_lang === 'en' ? 'ar' : x.body_tr_lang === 'ar' ? 'en' : null);
+  const fromLabel = fromLang === 'en' ? 'إنجليزي' : fromLang === 'ar' ? 'عربي' : 'لغة تانية';
+  const shown = tr || orig;
   return `<div class="bubble" style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
     <div style="max-width:78%;background:${x.sender === 'admin' ? '#eef2f6' : '#fff4e8'};border:1px solid var(--line);border-radius:10px;padding:8px 11px">
-      <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}${langOf(x.body) === 'en' ? ' · <span class="pill">EN</span>' : ''}</div>
-      <div style="white-space:pre-wrap">${esc(x.body || '')}</div>
-      ${(x.body_tr && x.body_tr !== x.body) ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #d7dde5;color:#475467;font-size:12.5px;white-space:pre-wrap"><span class="pill" style="margin-inline-end:4px">${esc(x.body_tr_lang === 'en' ? 'EN' : x.body_tr_lang === 'ar' ? 'AR' : 'ترجمة')}</span>${esc(x.body_tr)}</div>` : ''}
+      <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}${detected === 'en' ? ' · <span class="pill">EN</span>' : detected === 'ar' ? '' : ''}</div>
+      ${tr ? `<div class="trline">الرسالة مترجمة من ${fromLabel}</div>` : ''}
+      <div class="btext" dir="auto" style="white-space:pre-wrap">${esc(shown)}</div>
+      ${tr ? `<details class="borig"><summary>النص الأصلي (${fromLabel})</summary><div dir="auto">${esc(orig)}</div></details>` : ''}
       ${x.attachment ? `<div style="margin-top:6px"><a href="${SB}/storage/v1/object/public/support/${encodeURIComponent(x.attachment)}" target="_blank" rel="noopener">${esc(x.attachment_name || 'مرفق')}</a></div>` : ''}
     </div></div>`;
 }
