@@ -175,6 +175,7 @@ function confirmBox(msg, onYes, yesLabel) {
 /* ---------- router ---------- */
 const VIEWS = {};
 function route() {
+  if (window.__pageTimer) { clearInterval(window.__pageTimer); window.__pageTimer = null; }
   const h = (location.hash || '#/dashboard').replace(/^#\//, '');
   const [page, qs] = h.split('?');
   const id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;

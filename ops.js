@@ -124,6 +124,7 @@ VIEWS.support = {
   async render(el) {
     el.innerHTML = `<div class="panel"><div class="bar"><b>صندوق الدعم</b><div class="sp"></div>
       <label class="chk"><input type="checkbox" id="sOpenOnly" checked> المفتوح بس</label>
+      <span class="muted" style="font-size:12px">تحديث تلقائي كل ٣٠ ثانية</span>
       <button class="btn sm" id="sReload">تحديث</button></div><div id="slist"></div></div>`;
     const box = $('#slist');
     let threads = [];
@@ -159,6 +160,7 @@ VIEWS.support = {
     $('#sOpenOnly').onchange = load;
     $('#sReload').onclick = load;
     load();
+    window.__pageTimer = setInterval(() => { if (!document.querySelector('.modal-bg')) load(); }, 30000);
   }
 };
 
