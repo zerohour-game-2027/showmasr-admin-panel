@@ -9,6 +9,15 @@ async function loadTaxonomy(force) {
   CATS.list = c || []; CATS.groups = g || [];
 }
 const imgUrl = (f) => f ? BUCKET_IMAGES + encodeURIComponent(f) : null;
+function priceOf(p) {
+  let v = null;
+  (p.product_materials || []).filter(m => m.active !== false).forEach(m => {
+    const pr = m.prices || {};
+    Object.keys(pr).forEach(k => { const n = Number(pr[k]); if (isFinite(n) && n > 0 && (v === null || n < v)) v = n; });
+  });
+  if (v === null) v = Number(p.base) || 0;
+  return v;
+}
 
 VIEWS.products = {
   title: 'المنتجات',
@@ -28,7 +37,7 @@ VIEWS.products = {
     const listEl = $('#plist');
     async function load() {
       listEl.innerHTML = '<div class="empty">جاري التحميل…</div>';
-      const filters = ['select=id,name,cat,group_id,active,hot,sort,base,min_qty,qty_unit,images,pricing_mode,created_at'];
+      const filters = ['select=id,name,cat,group_id,active,hot,sort,base,min_qty,qty_unit,images,pricing_mode,created_at,product_materials(prices,active)'];
       if (q) filters.push('name=ilike.*' + encodeURIComponent(q) + '*');
       if (cat) filters.push('cat=eq.' + encodeURIComponent(cat));
       filters.push('order=sort.asc,created_at.desc');
@@ -41,7 +50,7 @@ VIEWS.products = {
             <td>${p.images && p.images[0] ? `<img class="thumb" src="${imgUrl(p.images[0])}" alt="">` : '<span class="thumb ph">—</span>'}</td>
             <td><b>${esc(p.name)}</b><div class="muted mono">${esc(p.id)}</div></td>
             <td>${esc(p.cat || '')}</td><td>${esc(gname(p.group_id))}</td>
-            <td class="num">${money(p.base)}</td><td class="num">${money(p.min_qty)} ${esc(p.qty_unit || '')}</td>
+            <td class="num">${money(priceOf(p))}</td><td class="num">${money(p.min_qty)} ${esc(p.qty_unit || '')}</td>
             <td>${p.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</td>
             <td class="num">${p.sort == null ? '' : p.sort}</td>
             <td class="row-actions"><button class="btn sm" data-edit="${esc(p.id)}">تعديل</button></td></tr>`).join('') +
