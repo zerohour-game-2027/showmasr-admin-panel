@@ -285,6 +285,8 @@ VIEWS.settings = {
       try {
         const rows = await api('/rest/v1/settings?select=key,value&key=eq.store');
         CUR = (rows && rows[0] && rows[0].value) || {};
+        const allowLines = Array.isArray(CUR.allow) ? CUR.allow.join('\n')
+          : String(CUR.allow || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean).join('\n');
         box.innerHTML = `<div class="grid2">
             <div class="field"><label>رقم واتساب الطلبات</label><input id="sWa" inputmode="tel" value="${esc(CUR.wa || '')}" ${mayEdit ? '' : 'disabled'}></div>
             <div class="field"><label>الخط الساخن</label><input id="sPhone" inputmode="tel" value="${esc(CUR.phone || '')}" ${mayEdit ? '' : 'disabled'}></div>
@@ -295,19 +297,29 @@ VIEWS.settings = {
             <div><b>المتجر شغال</b><div class="muted" style="font-size:11.5px">لو مقفول، العملاء يشوفوا رسالة إغلاق</div></div>
             <label class="chk"><input type="checkbox" id="sOpen" ${CUR.open !== false ? 'checked' : ''} ${mayEdit ? '' : 'disabled'}> ${CUR.open !== false ? 'مفتوح' : 'مقفول'}</label>
           </div>
+          <div class="sec-div"><span>صفحة الصيانة</span></div>
+          <div class="field"><label>عنوان صفحة الصيانة</label><input id="sMtTitle" value="${esc(CUR.mt_title || '')}" placeholder="مثال: المتجر مغلق مؤقتًا" ${mayEdit ? '' : 'disabled'}></div>
+          <div class="field" style="margin-top:10px"><label>رسالة الصيانة</label><textarea id="sMtMsg" rows="3" placeholder="النص اللي العميل هيقراه وهو بيفتح الموقع أو التطبيق" ${mayEdit ? '' : 'disabled'}>${esc(CUR.mt_msg || '')}</textarea></div>
+          <div class="field" style="margin-top:10px"><label>حسابات مسموح لها وقت الصيانة</label>
+            <textarea id="sAllow" rows="4" dir="ltr" placeholder="اسم@مثال.com&#10;01234567890&#10;username" ${mayEdit ? '' : 'disabled'}>${esc(allowLines)}</textarea>
+            <small class="muted" style="display:block;margin-top:5px;font-size:11.5px">إيميل أو رقم تليفون أو يوزر — سطر لكل واحد. دول بس اللي هيقدروا يفتحوا الموقع والتطبيق والمتجر مقفول.</small></div>
           ${mayEdit ? '<div style="margin-top:16px"><button class="btn primary" id="sSave">حفظ الإعدادات</button></div>'
             : '<div class="err-box" style="margin-top:14px;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">حسابك مش عنده صلاحية <b>settings_edit</b> — بتشوف القيم بس.</div>'}`;
         if (mayEdit) {
           const cb = box.querySelector('#sOpen');
           cb.onchange = () => { cb.parentNode.lastChild.textContent = ' ' + (cb.checked ? 'مفتوح' : 'مقفول'); };
           box.querySelector('#sSave').onclick = async () => {
-            const value = {
+            const allowList = box.querySelector('#sAllow').value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+            const value = Object.assign({}, CUR, {
               wa: box.querySelector('#sWa').value.trim(),
               phone: box.querySelector('#sPhone').value.trim(),
               addr: box.querySelector('#sAddr').value.trim(),
               mail: CUR.mail || '',
-              open: box.querySelector('#sOpen').checked
-            };
+              open: box.querySelector('#sOpen').checked,
+              mt_title: box.querySelector('#sMtTitle').value.trim(),
+              mt_msg: box.querySelector('#sMtMsg').value.trim(),
+              allow: allowList
+            });
             try {
               await api('/rest/v1/settings?on_conflict=key', {
                 method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal',
