@@ -4,9 +4,12 @@
 const POSTS_REBUILD_FN = SB + '/functions/v1/posts_rebuild';
 const POSTS_PUBLIC_BASE = 'https://showmasr.com/blog/';
 
-/* نطلب من السيرفر يعيد بناء الموقع (صفحات ثابتة). التوكن مش في المتصفح —
-   النداء بيروح لدالة على Supabase هي اللي بتكلم GitHub. */
+/* الموقع بيقرا جدول posts ويبني الصفحات الثابتة لوحده كل نص ساعة.
+   مفيش نداء من المتصفح — بنقول للموظف بس إمتى المقال هيظهر. */
 async function triggerSiteRebuild() {
+  return { ok: true, msg: 'الموقع هيعيد بناء الصفحات من الجدول خلال نص ساعة' };
+}
+async function __unusedRebuild() {
   try {
     const r = await fetch(POSTS_REBUILD_FN, {
       method: 'POST',
@@ -22,24 +25,19 @@ async function triggerSiteRebuild() {
   }
 }
 
-function slugify(s) {
-  return String(s || '').trim().toLowerCase()
-    .replace(/[أإآ]/g, 'a').replace(/ة/g, 'h').replace(/ى/g, 'y').replace(/ؤ/g, 'w').replace(/ئ/g, 'y')
-    .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').replace(/^-+|-+$/g, '');
-}
 function slugLatin(title) {
-  const s = slugify(title);
-  if (/[a-z0-9]/.test(s)) return s;
-  /* عنوان عربي بحت: بنعمل سلَج من وقت الإنشاء — يقدر يعدّله لسلَج إنجليزي */
-  return 'post-' + Date.now().toString(36);
+  const s = String(title || '').trim().toLowerCase()
+    .replace(/[أإآ]/g, 'a').replace(/ة/g, 'h').replace(/ى/g, 'y').replace(/ؤ/g, 'w').replace(/ئ/g, 'y')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  /* عنوان عربي بحت: سلَج مؤقت من الوقت — يتعدّل لسلَج إنجليزي قبل النشر */
+  return s || ('post-' + Date.now().toString(36));
 }
 
 VIEWS.posts = {
   title: 'المقالات',
   async render(el) {
     el.innerHTML = `<div class="panel"><div class="bar"><b>المقالات</b><div class="sp"></div>
-        <span class="muted" style="font-size:11.5px">كل مقال منشور بيطلع صفحة ثابتة على showmasr.com/blog/</span>
-        <button class="btn sm" id="psRebuild">إعادة بناء الموقع</button>
+        <span class="muted" style="font-size:11.5px">كل مقال منشور بيطلع صفحة ثابتة على showmasr.com/blog/ — الموقع بيبنيها لوحده خلال نص ساعة</span>
         <button class="btn primary" id="psNew">+ مقال جديد</button></div>
       <div id="psBody"><div class="empty">جاري التحميل…</div></div></div>`;
     const box = $('#psBody');
@@ -169,7 +167,6 @@ VIEWS.posts = {
     }
 
     $('#psNew').onclick = () => editor(null);
-    $('#psRebuild').onclick = async () => { const rb = await triggerSiteRebuild(); toast(rb.msg, rb.ok ? 'ok' : 'bad'); };
     await load();
   }
 };
