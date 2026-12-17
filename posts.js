@@ -26,11 +26,11 @@ async function __unusedRebuild() {
 }
 
 function slugLatin(title) {
-  const s = String(title || '').trim().toLowerCase()
-    .replace(/[أإآ]/g, 'a').replace(/ة/g, 'h').replace(/ى/g, 'y').replace(/ؤ/g, 'w').replace(/ئ/g, 'y')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  /* عنوان عربي بحت: سلَج مؤقت من الوقت — يتعدّل لسلَج إنجليزي قبل النشر */
-  return s || ('post-' + Date.now().toString(36));
+  const raw = String(title || '');
+  const s = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  /* عنوان عربي: مفيش سلَج إنجليزي نستخرجه — بنحط سلَج مؤقت من الوقت ويتعدّل قبل النشر */
+  if (/[\u0600-\u06FF]/.test(raw) || s.length < 3) return 'post-' + Date.now().toString(36);
+  return s;
 }
 
 VIEWS.posts = {
