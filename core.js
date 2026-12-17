@@ -28,6 +28,18 @@ function saveSess(j) {
 }
 function clearSess() { localStorage.removeItem(SKEY); S.sess = null; S.profile = null; S.perms = []; }
 
+/* رسايل الأخطاء بالإنجليزي من Supabase/PostgREST بتتحول لعربي واضح */
+function arErr(msg, status) {
+  const m = String(msg == null ? '' : msg);
+  if (/invalid login credentials/i.test(m)) return 'الإيميل أو الباسورد غلط';
+  if (/email not confirmed/i.test(m)) return 'الإيميل محتاج تفعيل الأول';
+  if (/user not found/i.test(m)) return 'الحساب مش موجود';
+  if (/row-level security|permission denied|42501/i.test(m) || status === 403) return 'مش عندك صلاحية تعمل ده';
+  if (/jwt|token is expired|invalid claim/i.test(m) || status === 401) return 'الجلسة انتهت — سجّل الدخول تاني';
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'مفيش اتصال بالإنترنت — جرّب تاني';
+  return m || ('خطأ ' + (status || ''));
+}
+
 /* ---------- api ---------- */
 async function api(path, opt) {
   opt = opt || {};
@@ -51,7 +63,7 @@ async function api(path, opt) {
   let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = txt; }
   if (!r.ok) {
     const msg = (j && (j.message || j.msg || j.error_description || j.hint || j.error)) || ('HTTP ' + r.status);
-    const err = new Error(msg); err.status = r.status; err.body = j; throw err;
+    const err = new Error(arErr(msg, r.status)); err.status = r.status; err.raw = msg; err.body = j; throw err;
   }
   if (opt.count) return { rows: j || [], total: Number((r.headers.get('content-range') || '').split('/')[1] || 0) };
   return j;
@@ -69,7 +81,7 @@ async function signIn(ident, pw) {
     body: JSON.stringify({ email: email, password: pw })
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || 'بيانات الدخول غلط');
+  if (!r.ok) throw new Error(arErr(j.error_description || j.msg || j.message, r.status));
   saveSess(j);
   await loadProfile();
 }
