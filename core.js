@@ -59,8 +59,8 @@ async function api(path, opt) {
   if (opt.prefer) h.Prefer = opt.prefer;
   /* PATCH/DELETE: لو RLS منعت التعديل، PostgREST بيرجع نجاح من غير ما يغيّر أي صف —
      بنطلب الصفوف المتأثرة ونتأكد إن فيه صف اتغير فعلاً. */
-  if (opt.method === 'PATCH') {
-    /* بنجبر return=representation عشان نعرف الصف اتغير فعلاً ولا RLS منعته في صمت */
+  if (opt.method === 'PATCH' || opt.method === 'DELETE') {
+    /* بنجبر return=representation عشان نعرف الصف اتغير/اتحذف فعلاً ولا RLS منعته في صمت */
     h.Prefer = String(h.Prefer || '').split(',').map(t => t.trim()).filter(t => t && !/^return=/.test(t)).concat('return=representation').join(',');
   }
   if (opt.headers) Object.assign(h, opt.headers);
@@ -74,6 +74,9 @@ async function api(path, opt) {
   if (opt.count) return { rows: j || [], total: Number((r.headers.get('content-range') || '').split('/')[1] || 0) };
   if (opt.method === 'PATCH' && Array.isArray(j) && j.length === 0) {
     const e = new Error('مفيش صف اتغير — يا إما مش عندك صلاحية تعديله، يا إما السجل مش موجود'); e.status = 403; throw e;
+  }
+  if (opt.method === 'DELETE' && Array.isArray(j) && j.length === 0) {
+    const e = new Error('مفيش صف اتحذف — يا إما مش موجود، يا إما مش عندك صلاحية حذفه'); e.status = 403; throw e;
   }
   return j;
 }
