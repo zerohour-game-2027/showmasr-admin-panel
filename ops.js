@@ -238,6 +238,15 @@ async function supportOpen(userId, sessionId, whoName) {
     b.title = HAS_REPLY_LANG ? 'لغة الرد بتتبعت في reply_lang' : 'reply_lang مش متاح — الترجمة بتمشي على لغة آخر رسالة من العميل';
   }
 
+  /* المحادثة بتفتح على آخر رسالة وتفضل ملتصقة بالأسفل */
+  function scrollBottom() {
+    try {
+      m.body.scrollTop = m.body.scrollHeight;
+      const mb = m.body.querySelector('#msgBox');
+      if (mb) mb.scrollTop = mb.scrollHeight;
+    } catch (e) { }
+  }
+
   async function draw() {
     const f = ['select=*', 'user_id=eq.' + encodeURIComponent(userId), 'order=created_at.asc', 'limit=300'];
     if (sessionId) f.push('session_id=eq.' + encodeURIComponent(sessionId));
@@ -258,7 +267,9 @@ async function supportOpen(userId, sessionId, whoName) {
         <button class="btn" id="langBtn"></button><div style="flex:1"></div>
         <span class="muted" style="font-size:11.5px">Ctrl+Enter</span></div>`;
     langHint(); paintLang();
-    const mb = m.body.querySelector('#msgBox'); if (mb) mb.scrollTop = mb.scrollHeight;
+    scrollBottom(); setTimeout(scrollBottom, 120); setTimeout(scrollBottom, 450);
+    const mb = m.body.querySelector('#msgBox');
+    scrollBottom();
     const ta = m.foot.querySelector('#replyBody');
     ta.oninput = typingHint;
     ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) m.foot.querySelector('#sendReply').click(); };
@@ -289,7 +300,7 @@ async function supportOpen(userId, sessionId, whoName) {
     const mb = m.body.querySelector('#msgBox'); if (!mb) return;
     if (mb.querySelector('.empty')) mb.innerHTML = '';
     mb.insertAdjacentHTML('beforeend', msgBubble(rec));
-    mb.scrollTop = mb.scrollHeight;
+    scrollBottom();
     if (rec.sender !== 'admin') { const l = langOf(rec.body); if (l) { custLang = l; langHint(); typingHint(); } }
     if (rec.sender === 'customer') { try { rpc('support_mark_read', { p_user: userId }); } catch (e) { } }
   };

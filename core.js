@@ -125,7 +125,8 @@ const NAV = [
 function renderNav() {
   const nav = $('#nav');
   nav.innerHTML = NAV.filter(n => !n.perm || can(n.perm)).map(n => {
-    const badge = (n.id === 'support' && SUPPORT_UNREAD > 0) ? `<span class="pill bad" style="margin-inline-start:6px">${SUPPORT_UNREAD}</span>` : '';
+    /* العداد الأحمر بيبان على «الإدارة» كمان عشان أي رسالة جديدة تبان من أي صفحة */
+    const badge = ((n.id === 'support' || n.id === 'more') && SUPPORT_UNREAD > 0) ? `<span class="pill bad" style="margin-inline-start:6px">${SUPPORT_UNREAD}</span>` : '';
     return `<a href="#/${n.id}" data-p="${n.id}" class="${S.page === n.id ? 'on' : ''}"><span class="ico">${n.svg || n.ico || ''}</span>${esc(n.label)}${badge}</a>`;
   }).join('');
   const p = S.profile || {};
