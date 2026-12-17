@@ -33,6 +33,13 @@ function arErr(msg, status) {
   const m = String(msg == null ? '' : msg);
   if (/invalid login credentials/i.test(m)) return 'الإيميل أو الباسورد غلط';
   if (/invalid code/i.test(m)) return 'كود التفعيل غلط أو مستخدم قبل كده — اطلب كود جديد من الإدارة';
+  if (/email mismatch/i.test(m)) return 'الكود ده متسجل على إيميل تاني — سجّل دخول بالإيميل اللي الكود اتبعت عليه';
+  if (/code expired/i.test(m)) return 'الكود انتهت صلاحيته — اطلب كود جديد من الإدارة';
+  if (/too many attempts/i.test(m)) return 'محاولات كتير غلط — استنى شوية وجرب تاني';
+  if (/already staff/i.test(m)) return 'الحساب ده موظف بالفعل — الكود سليم ولسه متستخدمش، ابعته للي اتعمل عشانه';
+  if (/code already pending for this email/i.test(m)) return 'فيه كود مستني بالفعل للإيميل ده — امسحه الأول لو عايز تعمل كود جديد';
+  if (/email required/i.test(m)) return 'اكتب إيميل الموظف الأول — الكود بيتقفل على الإيميل';
+  if (/bad email/i.test(m)) return 'الإيميل مش مكتوب صح';
   if (/email not confirmed/i.test(m)) return 'الإيميل محتاج تفعيل الأول';
   if (/user not found/i.test(m)) return 'الحساب مش موجود';
   if (/row-level security|permission denied|42501/i.test(m) || status === 403) return 'مش عندك صلاحية تعمل ده';

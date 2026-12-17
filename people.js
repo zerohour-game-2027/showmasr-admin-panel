@@ -190,7 +190,7 @@ VIEWS.staff = {
       try {
         const [st, inv] = await Promise.all([
           api('/rest/v1/profiles?select=id,name,email,phone,role,permissions,created_at&role=neq.customer&order=created_at.asc'),
-          api('/rest/v1/staff_invites?select=id,label,role,permissions,created_at&claimed_by=is.null&order=created_at.desc').catch(() => [])
+          api('/rest/v1/staff_invites?select=id,label,role,permissions,created_at,email,expires_at&claimed_by=is.null&order=created_at.desc').catch(() => [])
         ]);
         STAFF = st || []; INVITES = inv || [];
         draw(); drawInvites();
@@ -226,8 +226,8 @@ VIEWS.staff = {
       });
     }
     function drawInvites() {
-      $('#sInvites').innerHTML = INVITES.length ? `<table><thead><tr><th>الاسم</th><th>الدور</th><th>اتعمل</th><th></th></tr></thead><tbody>` +
-        INVITES.map(i => `<tr><td>${esc(i.label || '—')}</td><td>${esc((ROLES[i.role] || {}).name || i.role || '')}</td><td class="nowrap">${dt(i.created_at)}</td>
+      $('#sInvites').innerHTML = INVITES.length ? `<table><thead><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>ينتهي</th><th>اتعمل</th><th></th></tr></thead><tbody>` +
+        INVITES.map(i => `<tr><td>${esc(i.label || '—')}</td><td class="mono">${esc(i.email || '—')}</td><td>${esc((ROLES[i.role] || {}).name || i.role || '')}</td><td class="nowrap">${i.expires_at ? dOnly(i.expires_at) : '—'}</td><td class="nowrap">${dt(i.created_at)}</td>
           <td class="row-actions"><button class="btn sm" data-delinv="${i.id}">مسح</button></td></tr>`).join('') + '</tbody></table>'
         : '<div class="empty">مفيش أكواد مستنية</div>';
       $('#sInvites').querySelectorAll('[data-delinv]').forEach(b => b.onclick = async () => {
@@ -271,23 +271,26 @@ function newStaffModal(after) {
   const m = modal({ title: 'إضافة موظف', wide: true });
   m.body.innerHTML = `
     <div class="field"><label>اسم الموظف</label><input id="nsName" placeholder="مثال: أحمد — مسؤول شحن"></div>
+    <div class="field"><label>إيميل الموظف (الكود هيشتغل عليه بس)</label><input id="nsEmail" type="email" placeholder="ahmed@example.com" style="direction:ltr"></div>
     <div class="field"><label>الدور</label><select id="nsRole">${STAFF_ROLE_CHOICES.map(r => `<option value="${r}">${esc(ROLES[r].name)} — ${esc(ROLES[r].desc)}</option>`).join('')}</select></div>
     <div class="field"><label>الصلاحيات</label><div id="nsPerms">${permsEditor(ROLES.manager.perms)}</div></div>
-    <div class="muted" style="font-size:12px;line-height:1.9">هيتولّد كود تفعيل مرة واحدة. الموظف يفتح صفحة الدخول → «عندي كود تفعيل» → يعمل حسابه بالإيميل والباسورد والكود، وبعدها الصلاحيات دي بتتطبق عليه.</div>`;
+    <div class="muted" style="font-size:12px;line-height:1.9">هيتولّد كود تفعيل مرة واحدة، مربوط بالإيميل اللي فوق، وصالح ٧ أيام. الموظف يفتح صفحة الدخول → «عندي كود تفعيل» → يعمل حسابه بنفس الإيميل والباسورد بتاعه ويكتب الكود، وبعدها الصلاحيات دي بتتطبق عليه.</div>`;
   const roleSel = m.body.querySelector('#nsRole');
   roleSel.onchange = () => { m.body.querySelector('#nsPerms').innerHTML = permsEditor(ROLES[roleSel.value].perms === '*' ? [] : ROLES[roleSel.value].perms); };
   const go = document.createElement('button'); go.className = 'btn primary'; go.textContent = 'إنشاء كود التفعيل';
   go.onclick = async () => {
     const label = (m.body.querySelector('#nsName').value || '').trim();
+    const email = (m.body.querySelector('#nsEmail').value || '').trim();
     if (!label) { toast('اكتب اسم الموظف'); return; }
+    if (!email) { toast('اكتب إيميل الموظف — الكود بيتقفل عليه'); return; }
     const perms = Array.from(m.body.querySelectorAll('#nsPerms input:checked')).map(x => x.value);
     go.disabled = true;
     try {
-      const code = await rpc('create_staff_invite', { p_label: label, p_role: roleSel.value, p_perms: perms });
+      const code = await rpc('create_staff_invite', { p_label: label, p_role: roleSel.value, p_perms: perms, p_email: email });
       m.body.innerHTML = `<div style="text-align:center;padding:14px">
         <div class="muted" style="font-size:12px">كود التفعيل (بيتعرض مرة واحدة بس)</div>
         <div style="font-size:30px;font-weight:900;letter-spacing:5px;margin:10px 0;direction:ltr" id="invCode">${esc(code)}</div>
-        <div class="muted" style="font-size:12px;line-height:1.9">ابعته للموظف. من صفحة الدخول يدوس «عندي كود تفعيل» ويعمل حسابه.</div>
+        <div class="muted" style="font-size:12px;line-height:1.9">الكود ده شغال على إيميل <b style="direction:ltr;display:inline-block">${esc(email)}</b> بس، وصالح ٧ أيام. أي حساب تاني يجربه هيترفض، والكود مش هيتحرق.<br>ابعته للموظف. من صفحة الدخول يدوس «عندي كود تفعيل» ويعمل حسابه بنفس الإيميل ده.</div>
         <button class="btn" id="invCopy" style="margin-top:12px">نسخ الكود</button></div>`;
       m.foot.innerHTML = '';
       const done = document.createElement('button'); done.className = 'btn primary'; done.textContent = 'تم'; done.onclick = () => { m.close(); after && after(); };
