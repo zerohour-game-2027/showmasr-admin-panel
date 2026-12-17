@@ -21,7 +21,7 @@ VIEWS.categories = {
         try {
           const rows = await api('/rest/v1/categories?select=*&order=sort.asc');
           box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>الكود</th><th>ترتيب</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
-            rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="mono">${esc(r.id)}</td><td class="num">${r.sort == null ? '' : r.sort}</td>
+            rows.map(r => `<tr><td><b>${esc(r.name)}</b>${r.description ? `<div class="muted" style="font-size:12px;line-height:1.7;max-width:340px">${esc(String(r.description).slice(0,90))}${String(r.description).length > 90 ? '…' : ''}</div>` : ''}</td><td class="mono">${esc(r.id)}</td><td class="num">${r.sort == null ? '' : r.sort}</td>
               <td>${r.visible ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</td>
               <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
             : '<div class="empty">مفيش أقسام</div>';
@@ -34,6 +34,7 @@ VIEWS.categories = {
       const m = modal({ title: row ? 'تعديل قسم' : 'قسم جديد' });
       m.body.innerHTML = `<div class="grid2">
         <div class="field"><label>الاسم *</label><input id="c_name" value="${esc(row ? row.name : '')}"></div>
+        <div class="field" style="grid-column:1/-1"><label>الوصف (بيظهر تحت اسم القسم في الموقع)</label><textarea id="c_desc" rows="3" placeholder="سيبه فاضي لو مش عايز وصف يظهر">${esc(row && row.description ? row.description : '')}</textarea></div>
         <div class="field"><label>الكود (id)</label><input id="c_id" value="${esc(row ? row.id : 'هيتكتب زي الاسم بالظبط')}" disabled></div>
         <div class="field"><label>الترتيب</label><input id="c_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
         <div class="field"><label>صورة القسم</label><input id="c_img" value="${esc(row && row.image_url ? row.image_url : '')}" dir="ltr"></div>
@@ -43,7 +44,7 @@ VIEWS.categories = {
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {
-          const body = { name: $('#c_name').value.trim(), sort: Number($('#c_sort').value) || 0, visible: $('#c_vis').checked, image_url: $('#c_img').value.trim() || null };
+          const body = { name: $('#c_name').value.trim(), description: $('#c_desc').value.trim() || null, sort: Number($('#c_sort').value) || 0, visible: $('#c_vis').checked, image_url: $('#c_img').value.trim() || null };
           if (!body.name) throw new Error('الاسم مطلوب');
           if (row) await api('/rest/v1/categories?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = body.name; await api('/rest/v1/categories', { method: 'POST', body, prefer: 'return=minimal' }); }
@@ -65,7 +66,7 @@ VIEWS.categories = {
             api('/rest/v1/categories?select=id,name&order=sort.asc')
           ]);
           box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>القسم</th><th>ترتيب</th><th>مفعّل</th><th></th></tr></thead><tbody>` +
-            rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted mono">${esc(r.id)}</div></td><td>${esc(r.cat || '')}</td>
+            rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted mono">${esc(r.id)}</div>${r.description ? `<div class="muted" style="font-size:12px;line-height:1.7;max-width:340px">${esc(String(r.description).slice(0,90))}${String(r.description).length > 90 ? '…' : ''}</div>` : ''}</td><td>${esc(r.cat || '')}</td>
               <td class="num">${r.sort == null ? '' : r.sort}</td>
               <td>${r.active ? '<span class="pill ok">مفعّل</span>' : '<span class="pill">مخفي</span>'}</td>
               <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
@@ -79,6 +80,7 @@ VIEWS.categories = {
       const m = modal({ title: row ? 'تعديل فئة' : 'فئة جديدة' });
       m.body.innerHTML = `<div class="grid2">
         <div class="field"><label>الاسم *</label><input id="g_name" value="${esc(row ? row.name : '')}"></div>
+        <div class="field" style="grid-column:1/-1"><label>الوصف (بيظهر تحت اسم الفئة في الموقع)</label><textarea id="g_desc" rows="3" placeholder="سيبه فاضي لو مش عايز وصف يظهر">${esc(row && row.description ? row.description : '')}</textarea></div>
         <div class="field"><label>الكود (id)</label><input id="g_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''} placeholder="g-..."></div>
         <div class="field"><label>القسم</label><select id="g_cat">${cats.map(x => `<option value="${esc(x.id)}" ${row && row.cat === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
         <div class="field"><label>الترتيب</label><input id="g_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
@@ -87,7 +89,7 @@ VIEWS.categories = {
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {
-          const body = { name: $('#g_name').value.trim(), cat: $('#g_cat').value, sort: Number($('#g_sort').value) || 0, active: $('#g_act').checked, image_url: $('#g_img').value.trim() || null };
+          const body = { name: $('#g_name').value.trim(), description: $('#g_desc').value.trim() || null, cat: $('#g_cat').value, sort: Number($('#g_sort').value) || 0, active: $('#g_act').checked, image_url: $('#g_img').value.trim() || null };
           if (!body.name) throw new Error('الاسم مطلوب');
           if (row) await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = $('#g_id').value.trim() || ('g-' + Date.now().toString(36)); await api('/rest/v1/product_groups', { method: 'POST', body, prefer: 'return=minimal' }); }
