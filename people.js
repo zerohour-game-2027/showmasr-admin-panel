@@ -96,7 +96,7 @@ VIEWS.customers = {
       const q = ($('#cQ').value || '').trim().toLowerCase();
       const rows = CUSTS.filter(c => !q || [c.name, c.username, c.phone, c.email].join(' ').toLowerCase().indexOf(q) >= 0);
       $('#cBody').innerHTML = rows.length ? `<div class="muted" style="margin:0 0 8px;font-size:12px">${rows.length} عميل${rows.length !== CUSTS.length ? ' (من ' + CUSTS.length + ')' : ''}</div>
-        <table><thead><tr><th>العميل</th><th>الموبايل</th><th>الإيميل</th><th>المحافظة</th><th>طلبات</th><th>إجمالي</th><th>التسجيل</th><th>الحالة</th></tr></thead><tbody>` +
+        <table><thead><tr><th>العميل</th><th>الموبايل</th><th>الإيميل</th><th>المحافظة</th><th>طلبات</th><th>إجمالي</th><th>التسجيل</th><th>الحالة</th><th></th></tr></thead><tbody>` +
         rows.map(c => `<tr>
           <td><b>${esc(c.name || '—')}</b>${c.username ? `<div class="muted" style="font-size:11.5px">${esc(c.username)}</div>` : ''}</td>
           <td class="nowrap mono">${c.phone ? esc(c.phone) : '<span class="muted">—</span>'}</td>
@@ -106,8 +106,44 @@ VIEWS.customers = {
           <td>${money(c.orders_total)}</td>
           <td class="nowrap">${dOnly(c.created_at)}</td>
           <td>${c.banned ? '<span class="pill bad">محظور</span>' : '<span class="pill ok">نشط</span>'}</td>
+          <td class="row-actions"><button class="btn sm" data-view="${esc(c.id || c.user_id)}">تفاصيل</button></td>
         </tr>`).join('') + '</tbody></table>'
         : '<div class="empty">مفيش عملاء مطابقين</div>';
+      $('#cBody').querySelectorAll('[data-view]').forEach(b => b.onclick = () => customerCard(CUSTS.find(x => String(x.id || x.user_id) === b.getAttribute('data-view'))));
+    }
+
+    /* كارت العميل: بياناته + طلباته — للعرض بس، مفيش أي تعديل */
+    async function customerCard(c) {
+      if (!c) return;
+      const m = modal({ title: 'بيانات العميل', wide: true });
+      const canSeeContact = can('customers_contact');
+      const uid = c.id || c.user_id;
+      m.body.innerHTML = `<div class="cards" style="margin-bottom:10px">
+          <div class="card"><div class="k">الطلبات</div><div class="v">${Number(c.orders_count) || 0}</div></div>
+          <div class="card"><div class="k">إجمالي الطلبات</div><div class="v">${money(c.orders_total)}</div></div>
+          <div class="card"><div class="k">الحالة</div><div class="v" style="font-size:15px">${c.banned ? 'محظور' : 'نشط'}</div></div>
+        </div>
+        <table><tbody>
+          <tr><th style="width:150px">الاسم</th><td>${esc(c.name || '—')}</td></tr>
+          <tr><th>اسم المستخدم</th><td class="mono">${esc(c.username || '—')}</td></tr>
+          <tr><th>الموبايل</th><td class="mono">${canSeeContact ? esc(c.phone || '—') : '<span class="muted">مخفي — محتاج صلاحية بيانات التواصل</span>'}</td></tr>
+          <tr><th>الإيميل</th><td>${canSeeContact ? esc(c.email || '—') : '<span class="muted">مخفي</span>'}</td></tr>
+          <tr><th>المحافظة</th><td>${esc(c.governorate || '—')}</td></tr>
+          <tr><th>تاريخ التسجيل</th><td>${dt(c.created_at)}</td></tr>
+          <tr><th>الكود</th><td class="mono">${esc(uid || '—')}</td></tr>
+        </tbody></table>
+        <h4 style="margin:16px 0 8px">طلباته</h4><div id="ccOrders"><div class="empty">جاري التحميل…</div></div>`;
+      const box = m.body.querySelector('#ccOrders');
+      if (!can('orders_view')) { box.innerHTML = '<div class="empty">محتاج صلاحية عرض الطلبات</div>'; return; }
+      try {
+        const rows = await api('/rest/v1/orders?select=id,status,item_count,est_price,subtotal,created_at&user_id=eq.' + encodeURIComponent(uid) + '&order=created_at.desc&limit=20') || [];
+        box.innerHTML = rows.length ? `<table><thead><tr><th>الطلب</th><th>الحالة</th><th>القطع</th><th>القيمة</th><th>التاريخ</th></tr></thead><tbody>` +
+          rows.map(o => `<tr><td class="mono">${esc(o.id)}</td><td>${stPill(o.status)}</td>
+            <td class="num">${o.item_count == null ? '—' : o.item_count}</td>
+            <td class="num">${money(o.est_price || o.subtotal || 0)}</td>
+            <td class="nowrap">${dt(o.created_at)}</td></tr>`).join('') + '</tbody></table>'
+          : '<div class="empty">مفيش طلبات للعميل ده</div>';
+      } catch (e) { box.innerHTML = `<div class="err-box">${esc(e.message || e)}</div>`; }
     }
 
     $('#cQ').oninput = draw;
@@ -132,7 +168,13 @@ let STAFF = [], INVITES = [];
 VIEWS.staff = {
   title: 'الموظفين والصلاحيات',
   async render(el) {
-    if (!can('staff_manage')) { el.innerHTML = '<div class="err-box">مالكش صلاحية إدارة الموظفين.</div>'; return; }
+    if (!can('staff_manage')) {
+      el.innerHTML = `<div class="panel"><div class="bar"><b>الموظفين والصلاحيات</b></div>
+        <div class="empty" style="padding:26px 10px;line-height:1.9">القسم ده للمالك أو حساب عنده صلاحية <b>«إدارة الموظفين والصلاحيات»</b>.<br>
+        حسابك مش عنده الصلاحية دي، فمش بيشوف بيانات فريق العمل ولا أكواد التفعيل.<br>
+        لو محتاجها، المالك يفعّلها لك من نفس الشاشة على حسابه.</div></div>`;
+      return;
+    }
     el.innerHTML = `<div class="panel">
       <div class="bar"><b>الموظفين</b><div class="sp"></div>
         <button class="btn sm" id="sReload">تحديث</button>
