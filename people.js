@@ -331,7 +331,7 @@ function claimModal() {
       /* staff_claim_attempt بيرجّع النتيجة بدل ما يرمي استثناء، عشان سجل المحاولات الغلط يتسجل
          والحد الأقصى للمحاولات يشتغل فعلاً */
       const res = await rpc('staff_claim_attempt', { p_code: code });
-      if (!res || res.ok !== true) throw new Error((res && res.error) || 'invalid code');
+      if (!res || res.ok !== true) throw new Error(arErr((res && res.error) || 'invalid code', 403));
       toast('اتفعّل الحساب — جاري الدخول');
       m.close();
       await loadProfile();
