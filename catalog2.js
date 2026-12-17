@@ -114,7 +114,7 @@ VIEWS.ads = {
           const rows = await api('/rest/v1/ads?select=*&order=sort.asc');
           box.innerHTML = rows.length ? `<table><thead><tr><th></th><th>العنوان</th><th>الحالة</th><th>مدة</th><th>ترتيب</th><th>يبدأ</th><th>ينتهي</th><th></th></tr></thead><tbody>` +
             rows.map(r => `<tr>
-              <td>${(r.media_kind === 'video' || r.site_media_kind === 'video') ? '<span class="pill info">فيديو</span>' : (r.site_media_path ? `<img class="thumb" src="${BUCKET_ADS + encodeURIComponent(r.site_media_path)}" alt="">` : '<span class="thumb ph">—</span>')}</td>
+              <td>${(r.media_kind === 'video' || r.site_media_kind === 'video') ? '<span class="pill info">فيديو</span>' : ((r.site_media_path || r.media_path) ? `<img class="thumb" src="${BUCKET_ADS + encodeURIComponent(r.site_media_path || r.media_path)}" alt="">` : '<span class="thumb ph">—</span>')}</td>
               <td><b>${esc(r.title || '')}</b><div class="muted mono">${esc(r.id)}</div></td>
               <td>${r.archived_at ? '<span class="pill">مؤرشف</span>' : (r.status === 'live' ? '<span class="pill ok">لايف</span>' : `<span class="pill warn">${esc(r.status || '')}</span>`)}</td>
               <td class="num">${r.duration_seconds || ''}</td><td class="num">${r.sort == null ? '' : r.sort}</td>
