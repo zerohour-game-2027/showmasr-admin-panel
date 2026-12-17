@@ -57,6 +57,10 @@ async function api(path, opt) {
   if (S.sess && S.sess.access_token) h.Authorization = 'Bearer ' + S.sess.access_token;
   if (opt.count) h.Prefer = 'count=exact';
   if (opt.prefer) h.Prefer = opt.prefer;
+  /* PATCH/DELETE: لو RLS منعت التعديل، PostgREST بيرجع نجاح من غير ما يغيّر أي صف —
+     بنطلب الصفوف المتأثرة ونتأكد إن فيه صف اتغير فعلاً. */
+  const isWrite = (opt.method === 'PATCH' || opt.method === 'DELETE');
+  if (isWrite && !/return=/.test(h.Prefer || '')) h.Prefer = ((h.Prefer ? h.Prefer + ',' : '') + 'return=representation');
   if (opt.headers) Object.assign(h, opt.headers);
   const r = await fetch(SB + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
   const txt = await r.text();
@@ -66,6 +70,9 @@ async function api(path, opt) {
     const err = new Error(arErr(msg, r.status)); err.status = r.status; err.raw = msg; err.body = j; throw err;
   }
   if (opt.count) return { rows: j || [], total: Number((r.headers.get('content-range') || '').split('/')[1] || 0) };
+  if (opt.method === 'PATCH' && Array.isArray(j) && j.length === 0) {
+    const e = new Error('مفيش صف اتغير — يا إما مش عندك صلاحية تعديله، يا إما السجل مش موجود'); e.status = 403; throw e;
+  }
   return j;
 }
 const rpc = (fn, args) => api('/rest/v1/rpc/' + fn, { method: 'POST', body: args || {} });
