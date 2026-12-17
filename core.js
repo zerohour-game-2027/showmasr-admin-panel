@@ -32,6 +32,7 @@ function clearSess() { localStorage.removeItem(SKEY); S.sess = null; S.profile =
 function arErr(msg, status) {
   const m = String(msg == null ? '' : msg);
   if (/invalid login credentials/i.test(m)) return 'الإيميل أو الباسورد غلط';
+  if (/invalid code/i.test(m)) return 'كود التفعيل غلط أو مستخدم قبل كده — اطلب كود جديد من الإدارة';
   if (/email not confirmed/i.test(m)) return 'الإيميل محتاج تفعيل الأول';
   if (/user not found/i.test(m)) return 'الحساب مش موجود';
   if (/row-level security|permission denied|42501/i.test(m) || status === 403) return 'مش عندك صلاحية تعمل ده';
