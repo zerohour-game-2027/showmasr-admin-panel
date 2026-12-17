@@ -59,8 +59,10 @@ async function api(path, opt) {
   if (opt.prefer) h.Prefer = opt.prefer;
   /* PATCH/DELETE: لو RLS منعت التعديل، PostgREST بيرجع نجاح من غير ما يغيّر أي صف —
      بنطلب الصفوف المتأثرة ونتأكد إن فيه صف اتغير فعلاً. */
-  const isWrite = (opt.method === 'PATCH' || opt.method === 'DELETE');
-  if (isWrite && !/return=/.test(h.Prefer || '')) h.Prefer = ((h.Prefer ? h.Prefer + ',' : '') + 'return=representation');
+  if (opt.method === 'PATCH') {
+    /* بنجبر return=representation عشان نعرف الصف اتغير فعلاً ولا RLS منعته في صمت */
+    h.Prefer = String(h.Prefer || '').split(',').map(t => t.trim()).filter(t => t && !/^return=/.test(t)).concat('return=representation').join(',');
+  }
   if (opt.headers) Object.assign(h, opt.headers);
   const r = await fetch(SB + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
   const txt = await r.text();
