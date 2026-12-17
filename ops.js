@@ -41,7 +41,7 @@ VIEWS.orders = {
           r.rows.map(o => `<tr>
             <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}</td>
             <td>${esc(custName(o.user_id))}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
-            <td class="num">${money(o.subtotal)}</td><td class="num">${money(o.shipping_amount)}</td><td class="nowrap">${dt(o.created_at)}</td>
+            <td class="num">${money((o.subtotal != null && o.subtotal !== '') ? o.subtotal : (o.est_price != null ? o.est_price : 0))}</td><td class="num">${money(o.shipping_amount)}</td><td class="nowrap">${dt(o.created_at)}</td>
             <td class="row-actions"><button class="btn sm" data-o="${esc(o.id)}">فتح</button></td></tr>`).join('') + '</tbody></table>' +
           `<div class="pager"><span>${r.total} طلب · صفحة ${page + 1}</span><div class="sp"></div>
             <button class="btn sm" id="oprev" ${page === 0 ? 'disabled' : ''}>السابق</button>
@@ -80,7 +80,8 @@ async function orderOpen(id) {
       return null;
     };
     const itemsSum = items.reduce((s, it) => s + (Number(it.line_total) || 0), 0);
-    const subtotalShown = (o.subtotal != null && o.subtotal !== '') ? o.subtotal : itemsSum;
+    /* لو إجمالي الطلب فاضي أو صفر والبنود ليها قيمة، بنعرض مجموع البنود بدل الصفر */
+    const subtotalShown = (o.subtotal != null && o.subtotal !== '' && !(Number(o.subtotal) === 0 && itemsSum > 0)) ? o.subtotal : (itemsSum || o.subtotal || 0);
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
         <div class="field"><label>العميل</label><div><b>${esc(custName(o.user_id))}</b></div></div>
