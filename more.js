@@ -325,11 +325,12 @@ VIEWS.sitegate = {
             return `<tr>
               <td>${esc(nm)}${g.banned ? ' <span class="pill bad">محظور</span>' : ''}${g.user_id ? '' : ' <span class="pill warn">مش لاقي العميل</span>'}</td>
               <td class="mono" style="direction:ltr;font-size:12px">${g.idents.map(i => esc(i)).join('<br>')}${sub ? `<div class="muted" style="direction:rtl">${esc(sub)}</div>` : ''}</td>
-              <td class="row-actions">${mayEdit ? `<button class="btn sm" data-rm="${esc(JSON.stringify(g.idents))}">إزالة</button>` : ''}</td></tr>`;
+              <td class="row-actions">${mayEdit ? `<button class="btn sm" data-rm="${esc(JSON.stringify(g.idents))}" data-nm="${esc(nm)}">إزالة</button>` : ''}</td></tr>`;
           }).join('') + '</tbody></table>';
         listBox.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
           const idents = JSON.parse(b.getAttribute('data-rm'));
-          confirmBox('تشيل «' + (idents[0] || '') + '» من المسموح لهم؟ مش هيقدر يفتح الموقع وهو مقفول.', async () => {
+          const nm = b.getAttribute('data-nm') || idents[0] || '';
+          confirmBox('تشيل «' + nm + '» من المسموح لهم؟ مش هيقدر يفتح الموقع وهو مقفول.', async () => {
             try {
               await rpc('admin_site_allow_remove', { p_idents: idents });
               toast('اتشال من القائمة'); load(); if (q) search(q);
