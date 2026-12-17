@@ -70,6 +70,17 @@ async function orderOpen(id) {
     let contact = null;
     try { const c = await api('/rest/v1/sm_order_contact?select=*&order_id=eq.' + encodeURIComponent(id)); contact = (c && c[0]) || null; } catch (e) { }
     const c = CUST.byId[o.user_id];
+    /* سعر الوحدة: الطلبات الجاية من الموقع بتحط السعر في tier_price وline_total وسايبة unit_price فاضي،
+       فبنقع على tier_price وبعدها نقسم line_total على الكمية بدل ما نعرض صفر غلط. */
+    const unitOf = (it) => {
+      if (it.unit_price != null && it.unit_price !== '') return Number(it.unit_price);
+      if (it.tier_price != null && it.tier_price !== '') return Number(it.tier_price);
+      const q = Number(it.qty) || 0, lt = Number(it.line_total);
+      if (q && isFinite(lt)) return lt / q;
+      return null;
+    };
+    const itemsSum = items.reduce((s, it) => s + (Number(it.line_total) || 0), 0);
+    const subtotalShown = (o.subtotal != null && o.subtotal !== '') ? o.subtotal : itemsSum;
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
         <div class="field"><label>العميل</label><div><b>${esc(custName(o.user_id))}</b></div></div>
@@ -80,12 +91,12 @@ async function orderOpen(id) {
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
         ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th></tr></thead><tbody>` +
           items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
-            <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${money(it.unit_price)}</td><td class="num">${money(it.line_total)}</td>
+            <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${unitOf(it) == null ? '—' : money(unitOf(it))}</td><td class="num">${money(it.line_total)}</td>
             <td class="num">${money(it.print_price)}</td><td class="num">${money(it.design_fee)}</td></tr>`).join('') + '</tbody></table>'
           : '<div class="empty">مفيش بنود</div>'}
       </div>
       <div class="grid3" style="margin-bottom:14px">
-        <div class="card"><div class="k">البنود</div><div class="v">${money(o.subtotal)}</div></div>
+        <div class="card"><div class="k">البنود</div><div class="v">${money(subtotalShown)}</div></div>
         <div class="card"><div class="k">طباعة + تصميم</div><div class="v">${money((o.print_total || 0) + (o.design_total || 0))}</div></div>
         <div class="card"><div class="k">الشحن (${esc(o.shipping_method || '—')})</div><div class="v">${money(o.shipping_amount)}</div></div>
       </div>
