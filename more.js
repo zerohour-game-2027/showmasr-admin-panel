@@ -8,6 +8,7 @@ const MORE_ITEMS = [
   { id: 'audit', t: 'سجل العمليات', s: 'مين عمل إيه ومتى (للمالك)', perm: null, color: 'warm', ownerOnly: true },
   { id: 'sources', t: 'من أين جاء العملاء', s: 'دعوة، صديق، فيسبوك، جوجل وعدد كل واحد', perm: 'customers_view', color: 'gold' },
   { id: 'settings', t: 'إعدادات المتجر', s: 'الرقم، العنوان، حالة المتجر', perm: 'settings_edit', color: 'grey' },
+  { id: 'sitegate', t: 'مين يفتح الموقع', s: 'السماح لعملاء معيّنين وقت الصيانة', perm: 'customers_view', color: 'navy' },
   { id: 'staff', t: 'الموظفون والصلاحيات', s: 'أدوار وصلاحيات محدودة', perm: 'staff_manage', color: 'green' }
 ];
 
@@ -53,7 +54,8 @@ function icoFor(id) {
     posts: `<svg viewBox="0 0 24 24" ${s}><path d="M5 3.6h9.5L19 8.1V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4.6a1 1 0 0 1 1-1z"/><path d="M14 3.8V8h4.2"/><path d="M8 12.4h7M8 16h5"/></svg>`,
     reports: `<svg viewBox="0 0 24 24" ${s}><path d="M4 19V5M4 19h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg>`,
     ads: `<svg viewBox="0 0 24 24" ${s}><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M8 11h5M8 14.5h8"/></svg>`,
-    platforms: `<svg viewBox="0 0 24 24" ${s}><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 2.5 14.1 0 17M12 3.5c-2.5 2.4-2.5 14.1 0 17"/></svg>`
+    platforms: `<svg viewBox="0 0 24 24" ${s}><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 2.5 14.1 0 17M12 3.5c-2.5 2.4-2.5 14.1 0 17"/></svg>`,
+    sitegate: `<svg viewBox="0 0 24 24" ${s}><path d="M5 20.2V4.4a1 1 0 0 1 1-1h8.5a1 1 0 0 1 1 1v15.8"/><path d="M3.6 20.2h16.8"/><circle cx="12.6" cy="12" r="1.1"/><path d="M18 11.4a3.4 3.4 0 0 1 0 4.8"/></svg>`
   };
   return map[id] || '';
 }
@@ -275,6 +277,108 @@ VIEWS.sources = {
 };
 
 /* ---------- إعدادات المتجر ---------- */
+
+/* ---------- مين يفتح الموقع (قائمة السماح وقت الصيانة) ---------- */
+VIEWS.sitegate = {
+  title: 'مين يفتح الموقع',
+  async render(el) {
+    const mayEdit = can('site_manage');
+    el.innerHTML = `<div class="panel">
+      <div class="bar"><b>مين يفتح الموقع</b><div class="sp"></div><button class="btn sm" id="sgRe">تحديث</button></div>
+      <div class="muted" style="font-size:12px;line-height:1.9;margin-bottom:10px">دي القائمة اللي الموقع والتطبيق بيقرواها وقت الصيانة: المسموح لهم بس هما اللي يفتحوا المتجر. الضيف بيتحفظ في نفس قائمة السماح القديمة، فمفيش أي حاجة تانية محتاجة تتظبط.</div>
+      ${mayEdit ? '' : '<div class="err-box" style="margin-bottom:10px"><b>قراءة بس:</b> عشان تضيف أو تشيل حد محتاج صلاحية site_manage.</div>'}
+      <div class="field"><label>دوّر بالاسم أو اليوزر أو رقم الموبايل</label>
+        <input id="sgQ" placeholder="0111 أو 1116 أو 201116610005 أو zizi أو جزء من الاسم" autocomplete="off">
+        <small class="muted" style="display:block;margin-top:5px;font-size:11.5px">جزء من الرقم كفاية، والصفر اللي في الأول وكود البلد مش مهمين.</small></div>
+      <div id="sgResults"></div>
+      <div class="sec-div"><span>المسموح لهم حاليًا</span></div>
+      <div id="sgList"><div class="empty">جاري التحميل…</div></div>
+    </div>`;
+
+    const listBox = $('#sgList');
+    const resBox = $('#sgResults');
+    let q = '';
+
+    function groupRows(rows) {
+      const g = new Map();
+      (rows || []).forEach(r => {
+        const k = r.user_id || ('ident:' + r.ident);
+        if (!g.has(k)) g.set(k, { user_id: r.user_id, name: r.name, username: r.username, phone: r.phone, email: r.email, banned: r.banned, idents: [] });
+        g.get(k).idents.push(r.ident);
+      });
+      return Array.from(g.values());
+    }
+
+    async function load() {
+      listBox.innerHTML = '<div class="empty">جاري التحميل…</div>';
+      try {
+        const rows = await rpc('admin_site_allow_list', {});
+        const groups = groupRows(rows);
+        if (!groups.length) {
+          listBox.innerHTML = '<div class="empty">مفيش حد مسموح له دلوقتي — لو المتجر مقفول، محدش هيقدر يفتحه.</div>';
+          return;
+        }
+        listBox.innerHTML = '<table><thead><tr><th>العميل</th><th>الرقم / اليوزر</th><th></th></tr></thead><tbody>' +
+          groups.map(g => {
+            const nm = g.name || 'مش متطابق مع عميل';
+            const sub = [g.phone, g.username ? '@' + g.username : null].filter(Boolean).join(' · ');
+            return `<tr>
+              <td>${esc(nm)}${g.banned ? ' <span class="pill bad">محظور</span>' : ''}${g.user_id ? '' : ' <span class="pill warn">مش لاقي العميل</span>'}</td>
+              <td class="mono" style="direction:ltr;font-size:12px">${g.idents.map(i => esc(i)).join('<br>')}${sub ? `<div class="muted" style="direction:rtl">${esc(sub)}</div>` : ''}</td>
+              <td class="row-actions">${mayEdit ? `<button class="btn sm" data-rm="${esc(JSON.stringify(g.idents))}">إزالة</button>` : ''}</td></tr>`;
+          }).join('') + '</tbody></table>';
+        listBox.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+          const idents = JSON.parse(b.getAttribute('data-rm'));
+          confirmBox('تشيل «' + (idents[0] || '') + '» من المسموح لهم؟ مش هيقدر يفتح الموقع وهو مقفول.', async () => {
+            try {
+              await rpc('admin_site_allow_remove', { p_idents: idents });
+              toast('اتشال من القائمة'); load(); if (q) search(q);
+            } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+          }, 'إزالة');
+        });
+      } catch (e) { listBox.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
+    }
+
+    async function search(term) {
+      q = term;
+      if (!term) { resBox.innerHTML = ''; return; }
+      resBox.innerHTML = '<div class="empty">بندور…</div>';
+      try {
+        const rows = await rpc('admin_site_allow_search', { p_q: term });
+        if (!rows || !rows.length) {
+          resBox.innerHTML = `<div class="empty">مفيش عميل مطابق لـ«${esc(term)}» — جرّب جزء من الرقم أو اليوزر أو الاسم.</div>`;
+          return;
+        }
+        resBox.innerHTML = `<div class="panel" style="margin-top:10px"><table><thead><tr><th>العميل</th><th>الرقم / اليوزر</th><th></th></tr></thead><tbody>` +
+          rows.map(r => {
+            const sub = [r.phone, r.username ? '@' + r.username : null, r.email].filter(Boolean).join(' · ');
+            return `<tr><td>${esc(r.name || '—')}${r.banned ? ' <span class="pill bad">محظور</span>' : ''}</td>
+              <td class="mono" style="direction:ltr;font-size:12px">${esc(sub || '—')}</td>
+              <td class="row-actions">${r.allowed
+                ? '<span class="pill ok">مسموح بالفعل</span>'
+                : (mayEdit ? `<button class="btn sm primary" data-add="${esc(r.user_id)}">إضافة</button>` : '')}</td></tr>`;
+          }).join('') + '</tbody></table></div>';
+        resBox.querySelectorAll('[data-add]').forEach(b => b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const r = await rpc('admin_site_allow_add', { p_user: b.getAttribute('data-add') });
+            toast((r && r.name ? r.name : 'العميل') + ' بقى مسموح له يفتح الموقع');
+            load(); search(q);
+          } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); b.disabled = false; }
+        });
+      } catch (e) { resBox.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
+    }
+
+    $('#sgQ').oninput = () => {
+      clearTimeout(window.__sgT);
+      const v = $('#sgQ').value.trim();
+      window.__sgT = setTimeout(() => search(v), 320);
+    };
+    $('#sgRe').onclick = () => { load(); if (q) search(q); };
+    load();
+  }
+};
+
 VIEWS.settings = {
   title: 'إعدادات المتجر',
   async render(el) {
