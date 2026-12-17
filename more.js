@@ -362,7 +362,7 @@ VIEWS.sitegate = {
           b.disabled = true;
           try {
             const r = await rpc('admin_site_allow_add', { p_user: b.getAttribute('data-add') });
-            toast((r && r.name ? r.name : 'العميل') + ' بقى مسموح له يفتح الموقع');
+            toast((r && r.already) ? 'العميل ده مسموح له بالفعل' : ((r && r.name ? r.name : 'العميل') + ' بقى مسموح له يفتح الموقع'));
             load(); search(q);
           } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); b.disabled = false; }
         });
