@@ -328,7 +328,10 @@ function claimModal() {
         if (!r.ok) throw new Error(j.error_description || j.msg || 'الحساب موجود — ادخل بالباسورد بتاعه الأول');
       }
       saveSess(j);
-      await rpc('claim_staff_invite', { code: code });
+      /* staff_claim_attempt بيرجّع النتيجة بدل ما يرمي استثناء، عشان سجل المحاولات الغلط يتسجل
+         والحد الأقصى للمحاولات يشتغل فعلاً */
+      const res = await rpc('staff_claim_attempt', { p_code: code });
+      if (!res || res.ok !== true) throw new Error((res && res.error) || 'invalid code');
       toast('اتفعّل الحساب — جاري الدخول');
       m.close();
       await loadProfile();
