@@ -19,6 +19,7 @@ const PERMS = {
   orders_create: 'إنشاء طلبات جديدة',
   orders_cancel: 'إلغاء الطلبات',
   orders_delete: 'حذف الطلبات',
+  posts_manage: 'كتابة وإدارة المقالات',
   site_manage: 'إدارة محتوى الموقع',
   site_dev: 'أدوات تطوير الموقع'
 };

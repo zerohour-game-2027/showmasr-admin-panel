@@ -13,6 +13,7 @@ const MORE_ITEMS = [
 
 /* زيادة في الويب بس — مش موجودة في لوحة التطبيق */
 const WEB_ITEMS = [
+  { id: 'posts', t: 'المقالات', s: 'المدونة — كتابة ونشر وإعادة بناء الموقع', perm: 'posts_manage', color: 'warm' },
   { id: 'reports', t: 'التقارير', s: 'أرقام المتجر والطلبات', perm: 'orders_view', color: 'blue' },
   { id: 'ads', t: 'الإعلانات', s: 'بانرات الموقع والتطبيق', perm: 'products_edit', color: 'pink' },
   { id: 'platforms', t: 'المنصات', s: 'منصات التواصل الظاهرة', perm: 'products_edit', color: 'grey' }
@@ -49,6 +50,7 @@ function icoFor(id) {
     sources: `<svg viewBox="0 0 24 24" ${s}><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8v16.4M3.8 12h16.4"/></svg>`,
     settings: `<svg viewBox="0 0 24 24" ${s}><circle cx="12" cy="12" r="3.2"/><path d="M19.4 12c0-.4 0-.7-.1-1.1l2-1.5-2-3.4-2.3 1c-.6-.5-1.2-.9-1.9-1.1L14.7 3h-3.9l-.4 2.4c-.7.2-1.3.6-1.9 1.1l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 2.2l-2 1.5 2 3.4 2.3-1c.6.5 1.2.9 1.9 1.1l.4 2.4h3.9l.4-2.4c.7-.2 1.3-.6 1.9-1.1l2.3 1 2-3.4-2-1.5c.1-.4.1-.7.1-1.1z"/></svg>`,
     staff: `<svg viewBox="0 0 24 24" ${s}><path d="M12 3.4 5 6.2v5.3c0 4.3 3 7.7 7 8.9 4-1.2 7-4.6 7-8.9V6.2z"/><circle cx="12" cy="10.6" r="2.1"/><path d="M8.6 16.6c.7-1.6 1.9-2.4 3.4-2.4s2.7.8 3.4 2.4"/></svg>`,
+    posts: `<svg viewBox="0 0 24 24" ${s}><path d="M5 3.6h9.5L19 8.1V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4.6a1 1 0 0 1 1-1z"/><path d="M14 3.8V8h4.2"/><path d="M8 12.4h7M8 16h5"/></svg>`,
     reports: `<svg viewBox="0 0 24 24" ${s}><path d="M4 19V5M4 19h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg>`,
     ads: `<svg viewBox="0 0 24 24" ${s}><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M8 11h5M8 14.5h8"/></svg>`,
     platforms: `<svg viewBox="0 0 24 24" ${s}><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 2.5 14.1 0 17M12 3.5c-2.5 2.4-2.5 14.1 0 17"/></svg>`

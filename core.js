@@ -73,7 +73,7 @@ async function signIn(ident, pw) {
   saveSess(j);
   await loadProfile();
 }
-const KNOWN_PERMS = ['products_edit', 'settings_edit', 'orders_view', 'orders_update', 'orders_cancel', 'orders_delete', 'prices_edit', 'customers_view', 'customers_contact', 'support_reply', 'support_initiate', 'staff_manage', 'site_manage', 'site_dev'];
+const KNOWN_PERMS = ['products_edit', 'settings_edit', 'orders_view', 'orders_update', 'orders_cancel', 'orders_delete', 'prices_edit', 'customers_view', 'customers_contact', 'support_reply', 'support_initiate', 'staff_manage', 'site_manage', 'site_dev', 'posts_manage'];
 async function loadProfile() {
   const uid = S.sess && S.sess.user && S.sess.user.id;
   let rows = [];
