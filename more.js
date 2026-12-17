@@ -287,6 +287,16 @@ VIEWS.settings = {
         CUR = (rows && rows[0] && rows[0].value) || {};
         const allowLines = Array.isArray(CUR.allow) ? CUR.allow.join('\n')
           : String(CUR.allow || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean).join('\n');
+        const tagLines = Array.isArray(CUR.hashtags) ? CUR.hashtags.join('\n')
+          : String(CUR.hashtags || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean).join('\n');
+        let retLocal = '';
+        if (CUR.return_at) {
+          const d0 = new Date(CUR.return_at);
+          if (!isNaN(d0.getTime())) {
+            const p2 = n => String(n).padStart(2, '0');
+            retLocal = d0.getFullYear() + '-' + p2(d0.getMonth() + 1) + '-' + p2(d0.getDate()) + 'T' + p2(d0.getHours()) + ':' + p2(d0.getMinutes());
+          }
+        }
         box.innerHTML = `<div class="grid2">
             <div class="field"><label>رقم واتساب الطلبات</label><input id="sWa" inputmode="tel" value="${esc(CUR.wa || '')}" ${mayEdit ? '' : 'disabled'}></div>
             <div class="field"><label>الخط الساخن</label><input id="sPhone" inputmode="tel" value="${esc(CUR.phone || '')}" ${mayEdit ? '' : 'disabled'}></div>
@@ -303,6 +313,17 @@ VIEWS.settings = {
           <div class="field" style="margin-top:10px"><label>حسابات مسموح لها وقت الصيانة</label>
             <textarea id="sAllow" rows="4" dir="ltr" placeholder="اسم@مثال.com&#10;01234567890&#10;username" ${mayEdit ? '' : 'disabled'}>${esc(allowLines)}</textarea>
             <small class="muted" style="display:block;margin-top:5px;font-size:11.5px">إيميل أو رقم تليفون أو يوزر — سطر لكل واحد. دول بس اللي هيقدروا يفتحوا الموقع والتطبيق والمتجر مقفول.</small></div>
+          <div class="sec-div"><span>الفوتر والنصوص</span></div>
+          <div class="field"><label>نص الحقوق (فوتر الموقع)</label><input id="sCopy" value="${esc(CUR.copy_text || '')}" placeholder="© {year} شومصر — جميع الحقوق محفوظة" ${mayEdit ? '' : 'disabled'}>
+            <small class="muted" style="display:block;margin-top:5px;font-size:11.5px">اكتب {year} في أي مكان وهيتبدّل بالسنة لوحدها.</small></div>
+          <div class="field" style="margin-top:10px"><label>هاشتاجات شريط الفوتر</label>
+            <textarea id="sTags" rows="4" placeholder="مطابع في الجيزة&#10;بوكسات كرتون&#10;تغليف" ${mayEdit ? '' : 'disabled'}>${esc(tagLines)}</textarea>
+            <small class="muted" style="display:block;margin-top:5px;font-size:11.5px">كل هاشتاج في سطر — الكود بيحط علامة # والفاصل بينهم لوحده. سيبها فاضية وترجع القايمة الافتراضية.</small></div>
+          <div class="field" style="margin-top:10px"><label>جملة البحث (تحت الشريط)</label><input id="sSeo" value="${esc(CUR.seo_line || '')}" placeholder="تغليف وطباعة ودعاية في الجيزة" ${mayEdit ? '' : 'disabled'}>
+            <small class="muted" style="display:block;margin-top:5px;font-size:11.5px">سطر صغير تحت الشريط لتحسين الظهور في جوجل. سيبها فاضية وترجع الافتراضية.</small></div>
+          <div class="sec-div"><span>عدّاد وقت الرجوع</span></div>
+          <div class="field"><label>وقت الرجوع</label><input id="sReturn" type="datetime-local" dir="ltr" value="${esc(retLocal)}" ${mayEdit ? '' : 'disabled'}>
+            <small class="muted" style="display:block;margin-top:5px;font-size:11.5px">لو مليان، صفحة الصيانة تعرض عدّاد تنازلي وتفتح الموقع لوحدها لما يوصل صفر. سيبها فاضية لو مش عايز عدّاد.</small></div>
           ${mayEdit ? '<div style="margin-top:16px"><button class="btn primary" id="sSave">حفظ الإعدادات</button></div>'
             : '<div class="err-box" style="margin-top:14px;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">حسابك مش عنده صلاحية <b>settings_edit</b> — بتشوف القيم بس.</div>'}`;
         if (mayEdit) {
@@ -318,7 +339,16 @@ VIEWS.settings = {
               open: box.querySelector('#sOpen').checked,
               mt_title: box.querySelector('#sMtTitle').value.trim(),
               mt_msg: box.querySelector('#sMtMsg').value.trim(),
-              allow: allowList
+              allow: allowList,
+              copy_text: box.querySelector('#sCopy').value.trim(),
+              hashtags: box.querySelector('#sTags').value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean),
+              seo_line: box.querySelector('#sSeo').value.trim(),
+              return_at: (function () {
+                const rv = box.querySelector('#sReturn').value;
+                if (!rv) return '';
+                const rd = new Date(rv);
+                return isNaN(rd.getTime()) ? '' : rd.toISOString();
+              })()
             });
             try {
               await api('/rest/v1/settings?on_conflict=key', {
