@@ -119,6 +119,8 @@ function startRealtime() {
   RT.start('support_messages', onSupportRow, (state, payload) => {
     if (typeof window.__rtStatus === 'function') window.__rtStatus(state, payload);
   });
+  /* العداد الأحمر يتقرأ من السيرفر أول ما اللوحة تفتح، مش بس جوّه صفحة الدعم */
+  refreshSupportBadge();
 }
 
 /* ---------- language of a message ---------- */
