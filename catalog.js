@@ -251,7 +251,8 @@ async function productEditor(id, presetCat) {
   let p = { active: true, hot: false, pricing_mode: 'legacy', sort: 0, min_qty: 1, step: 1, base: 0, images: [], opt1: [], opt2: [], tiers: [], qty_discounts: {}, print_grid: {}, print_overlap_grid: {} };
   /* «+ منتج في <قسم>» بيفتح الفورم على نفس القسم زي لوحة التطبيق */
   if (!id && presetCat) p.cat = presetCat;
-  let mats = [];
+  let mats = [], allProds = [];
+  try { allProds = await api('/rest/v1/products?select=id,name&order=name.asc&limit=1000') || []; } catch (e) { allProds = []; }
   if (id) {
     const [row] = await api('/rest/v1/products?select=*&id=eq.' + encodeURIComponent(id));
     if (!row) { m.close(); toast('المنتج مش موجود', 'bad'); return; }
@@ -274,7 +275,7 @@ async function productEditor(id, presetCat) {
       <div class="field"><label>كود المنتج</label><input id="f_id" value="${esc(p.id || '')}" ${id ? 'disabled' : ''} placeholder="يتولد تلقائيًا"></div>
       <div class="field"><label>القسم</label><select id="f_cat">${catOpts}</select></div>
       <div class="field"><label>الفئة الفرعية</label><select id="f_group">${grpOpts}</select></div>
-      <div class="field"><label>منتج أب (اختياري)</label><input id="f_parent" value="${esc(p.parent_id || '')}"></div>
+      <div class="field"><label>منتج أب (اختياري)</label><select id="f_parent"><option value="">— بدون —</option>${allProds.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${p.parent_id === x.id ? 'selected' : ''}>${esc(x.name)} · ${esc(x.id)}</option>`).join('')}</select></div>
       <div class="field"><label>الترتيب</label><input id="f_sort" type="number" value="${p.sort == null ? 0 : p.sort}"></div>
       <div class="field"><label>أيقونة (اسم)</label><input id="f_icon" value="${esc(p.icon || '')}"></div>
       <div class="field"><label>الوصف</label><textarea id="f_desc">${esc(p.description || '')}</textarea></div>
@@ -292,32 +293,22 @@ async function productEditor(id, presetCat) {
       <div class="field"><label>وحدة الكمية</label><input id="f_qtyunit" value="${esc(p.qty_unit || '')}" placeholder="علبة / متر / كيلو"></div>
       <div class="field"><label>السعر الأساسي</label><input id="f_base" type="number" step="any" value="${p.base == null ? 0 : p.base}"></div>
       <div class="field"><label>نص الوحدة</label><input id="f_unit" value="${esc(p.unit || '')}" placeholder="ج.م / علبة"></div>
-      <div class="field"><label>نوع الوحدة (unit_kind)</label><input id="f_unitkind" value="${esc(p.unit_kind || '')}"></div>
-      <div class="field"><label>لكل (per)</label><input id="f_per" type="number" step="any" value="${p.per == null ? 1 : p.per}"></div>
-      <div class="field"><label>وحدة السعر</label><input id="f_priceunit" value="${esc(p.price_unit || '')}"></div>
-      <div class="field"><label>نظام التسعير</label><input id="f_pmode" value="${esc(p.pricing_mode || 'legacy')}" list="pmodeList"><datalist id="pmodeList"><option value="legacy"><option value="tier"><option value="material"></datalist></div>
+      <div class="field"><label>نظام التسعير</label><select id="f_pmode"><option value="legacy" ${(p.pricing_mode || "legacy") === "legacy" ? "selected" : ""}>سعر أساسي + شرائح (الافتراضي)</option><option value="tier" ${p.pricing_mode === "tier" ? "selected" : ""}>شرائح سعرية</option><option value="material" ${p.pricing_mode === "material" ? "selected" : ""}>مواد / مقاسات</option></select><small>لو المنتج ليه مواد ومقاسات بأسعارها، اختار «مواد / مقاسات» والسعر الأساسي بيتساب 0.</small></div>
     </div>
     <div class="grid2" style="margin-top:10px">
       <div class="field"><label>خيار 1 — عنوان</label><input id="f_o1lab" value="${esc(p.opt1_lab || '')}"></div>
       <div class="field"><label>خيار 1 — قيم (بفاصلة)</label><input id="f_o1" value="${esc(arrv(p.opt1))}"></div>
       <div class="field"><label>خيار 2 — عنوان</label><input id="f_o2lab" value="${esc(p.opt2_lab || '')}"></div>
       <div class="field"><label>خيار 2 — قيم (بفاصلة)</label><input id="f_o2" value="${esc(arrv(p.opt2))}"></div>
-      <div class="field"><label>tiers (JSON)</label><input id="f_tiers" class="mono" value="${esc(jv(p.tiers))}"><small>مصفوفة شرائح سعرية</small></div>
-      <div class="field"><label>qty_discounts (JSON)</label><input id="f_qdisc" class="mono" value="${esc(jv(p.qty_discounts))}"><small>خصومات كمية</small></div>
     </div>
   </div>
 
   <div class="sect"><h4>الطباعة والتصميم</h4>
     <div class="grid3">
       <div class="field"><label>نص المادة</label><input id="f_matlabel" value="${esc(p.material_label || '')}"></div>
-      <div class="field"><label>حد الطباعة (print_min)</label><input id="f_printmin" type="number" value="${p.print_min == null ? '' : p.print_min}"></div>
-      <div class="field"><label>أقصى تصميمات</label><input id="f_designsmax" type="number" value="${p.designs_max == null ? '' : p.designs_max}"></div>
       <div class="field"><label>رسم تصميم لوجو</label><input id="f_feelogo" type="number" step="any" value="${p.design_fee_logo == null ? 0 : p.design_fee_logo}"></div>
       <div class="field"><label>رسم تصميم لاي أوت</label><input id="f_feelayout" type="number" step="any" value="${p.design_fee_layout == null ? 0 : p.design_fee_layout}"></div>
       <div class="field"><label>تصميم إضافي</label><input id="f_feeextra" type="number" step="any" value="${p.design_extra_price == null ? 0 : p.design_extra_price}"></div>
-      <div class="field"><label>تداخل الطباعة (overlap_min)</label><input id="f_overlapmin" type="number" step="any" value="${p.overlap_min == null ? '' : p.overlap_min}"></div>
-      <div class="field"><label>print_grid (JSON)</label><input id="f_pgrid" class="mono" value="${esc(jv(p.print_grid))}"></div>
-      <div class="field"><label>print_overlap_grid (JSON)</label><input id="f_pogrid" class="mono" value="${esc(jv(p.print_overlap_grid))}"></div>
     </div>
     <div style="display:flex;gap:20px;margin-top:10px;flex-wrap:wrap">
       <label class="chk"><input type="checkbox" id="f_printen" ${p.print_enabled ? 'checked' : ''}> طباعة مفعّلة</label>
@@ -325,6 +316,24 @@ async function productEditor(id, presetCat) {
       <label class="chk"><input type="checkbox" id="f_overlapen" ${p.overlap_enabled ? 'checked' : ''}> تداخل مفعّل</label>
     </div>
   </div>
+
+  <details class="adv"><summary>إعدادات متقدمة — أكواد وJSON (للمبرمج)</summary>
+    <div class="muted" style="font-size:12px;margin:6px 0 10px">الحقول دي بتتظبط مرة واحدة وقت تجهيز المنتج. لو مش متأكد من قيمة، سيبها زي ما هي.</div>
+    <div class="grid3">
+      <div class="field"><label>نوع الوحدة (unit_kind)</label><input id="f_unitkind" value="${esc(p.unit_kind || '')}" dir="ltr"></div>
+      <div class="field"><label>لكل (per)</label><input id="f_per" type="number" step="any" value="${p.per == null ? 1 : p.per}"></div>
+      <div class="field"><label>وحدة السعر (price_unit)</label><input id="f_priceunit" value="${esc(p.price_unit || '')}" dir="ltr"></div>
+      <div class="field"><label>حد الطباعة (print_min)</label><input id="f_printmin" type="number" value="${p.print_min == null ? '' : p.print_min}"></div>
+      <div class="field"><label>أقصى عدد تصميمات</label><input id="f_designsmax" type="number" value="${p.designs_max == null ? '' : p.designs_max}"></div>
+      <div class="field"><label>تداخل الطباعة (overlap_min)</label><input id="f_overlapmin" type="number" step="any" value="${p.overlap_min == null ? '' : p.overlap_min}"></div>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <div class="field"><label>شرائح السعر (tiers — JSON)</label><input id="f_tiers" class="mono" value="${esc(jv(p.tiers))}"><small>مصفوفة شرائح: الكمية والسعر</small></div>
+      <div class="field"><label>خصومات الكمية (qty_discounts — JSON)</label><input id="f_qdisc" class="mono" value="${esc(jv(p.qty_discounts))}"><small>مثال: {"100":5,"500":10}</small></div>
+      <div class="field"><label>شبكة الطباعة (print_grid — JSON)</label><input id="f_pgrid" class="mono" value="${esc(jv(p.print_grid))}"></div>
+      <div class="field"><label>شبكة التداخل (print_overlap_grid — JSON)</label><input id="f_pogrid" class="mono" value="${esc(jv(p.print_overlap_grid))}"></div>
+    </div>
+  </details>
 
   <div class="sect"><h4>الصور والفيديو</h4>
     <div id="imgList"></div>
@@ -399,7 +408,11 @@ async function productEditor(id, presetCat) {
 
   /* save */
   const numOrNull = (v) => v === '' ? null : Number(v);
-  const jsonOr = (sel, dflt) => { const v = $(sel).value.trim(); if (!v) return dflt; return JSON.parse(v); };
+  const jsonOr = (sel, dflt, label) => {
+    const v = $(sel).value.trim();
+    if (!v) return dflt;
+    try { return JSON.parse(v); } catch (e) { throw new Error('صيغة «' + (label || sel) + '» مش JSON صحيح — راجعها أو سيبها فاضية'); }
+  };
   const csv = (v) => v.split(/[،,]/).map(s => s.trim()).filter(Boolean);
   $('#pCancel').onclick = m.close;
   $('#pSave').onclick = async () => {
@@ -428,8 +441,8 @@ async function productEditor(id, presetCat) {
         opt1: csv($('#f_o1').value),
         opt2_lab: $('#f_o2lab').value.trim() || null,
         opt2: csv($('#f_o2').value),
-        tiers: jsonOr('#f_tiers', []),
-        qty_discounts: jsonOr('#f_qdisc', {}),
+        tiers: jsonOr('#f_tiers', [], 'شرائح السعر'),
+        qty_discounts: jsonOr('#f_qdisc', {}, 'خصومات الكمية'),
         material_label: $('#f_matlabel').value.trim() || null,
         print_min: numOrNull($('#f_printmin').value),
         designs_max: numOrNull($('#f_designsmax').value),
@@ -437,8 +450,8 @@ async function productEditor(id, presetCat) {
         design_fee_layout: numOrNull($('#f_feelayout').value) || 0,
         design_extra_price: numOrNull($('#f_feeextra').value) || 0,
         overlap_min: numOrNull($('#f_overlapmin').value),
-        print_grid: jsonOr('#f_pgrid', {}),
-        print_overlap_grid: jsonOr('#f_pogrid', {}),
+        print_grid: jsonOr('#f_pgrid', {}, 'شبكة الطباعة'),
+        print_overlap_grid: jsonOr('#f_pogrid', {}, 'شبكة التداخل'),
         print_enabled: $('#f_printen').checked,
         print_required: $('#f_printreq').checked,
         overlap_enabled: $('#f_overlapen').checked,

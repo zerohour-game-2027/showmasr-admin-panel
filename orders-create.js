@@ -16,7 +16,14 @@ async function orderCreate() {
     <div id="oc_list" style="margin-top:8px;max-height:150px;overflow:auto"></div>
   </div>
   <div class="sect"><h4>البنود</h4>
-    <div class="field"><input id="op_search" placeholder="ابحث عن منتج لإضافته…"></div>
+    <div class="field" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="op_search" placeholder="ابحث باسم المنتج أو الكود…" style="flex:1;min-width:220px">
+      <select id="op_cat" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px">
+        <option value="">كل الأقسام</option>
+        ${Array.from(new Set(prods.map(x => x.cat).filter(Boolean))).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="muted" id="op_hint" style="font-size:12px;margin-top:6px"></div>
     <div id="op_list" style="margin-top:8px;max-height:150px;overflow:auto"></div>
     <div id="oc_lines" style="margin-top:10px"></div>
   </div>
@@ -38,7 +45,12 @@ async function orderCreate() {
     });
   }
   function drawProds(q) {
-    const list = prods.filter(p => !q || (p.name || '').includes(q)).slice(0, 15);
+    const cat = $('#op_cat') ? $('#op_cat').value : '';
+    const all = prods.filter(p => (!cat || p.cat === cat) && (!q || (p.name || '').includes(q) || String(p.id).toLowerCase().includes(q.toLowerCase())));
+    const list = all.slice(0, 20);
+    if ($('#op_hint')) $('#op_hint').textContent = (q || cat)
+      ? (all.length + ' منتج مطابق' + (all.length > list.length ? ' — ظاهر أول ٢٠، ضيّق البحث' : ''))
+      : ('ظاهر أول ٢٠ من ' + prods.length + ' منتج — اكتب في البحث أو اختار قسم');
     $('#op_list').innerHTML = list.length ? list.map(p => `<button class="btn sm" data-p="${esc(p.id)}" style="margin:0 0 6px 6px">${esc(p.name)} · ${money(p.base)}</button>`).join('') : '<div class="muted">مفيش نتائج</div>';
     $('#op_list').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
       const p = prods.find(x => x.id === b.getAttribute('data-p'));
@@ -61,6 +73,7 @@ async function orderCreate() {
   }
   $('#oc_search').oninput = () => drawCusts($('#oc_search').value.trim());
   $('#op_search').oninput = () => drawProds($('#op_search').value.trim());
+  if ($('#op_cat')) $('#op_cat').onchange = () => drawProds($('#op_search').value.trim());
   $('#oc_cancel').onclick = m.close;
   $('#oc_save').onclick = async () => {
     const err = $('#oc_err'); err.classList.add('hide');
