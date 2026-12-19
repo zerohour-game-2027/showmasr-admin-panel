@@ -310,7 +310,7 @@ async function supportOpen(userId, sessionId, whoName) {
         if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload();
       } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
     };
-    m.body.querySelector('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
+    m.el.querySelector('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
       try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); window.__threadLive = null; m.close(); refreshSupportBadge(); if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload(); }
       catch (e) { toast('فشل: ' + e.message, 'bad'); }
     }, 'إنهاء');
