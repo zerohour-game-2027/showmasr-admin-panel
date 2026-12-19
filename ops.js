@@ -259,11 +259,17 @@ async function supportOpen(userId, sessionId, whoName) {
     } catch (e) { }
   }
 
+  const seen = new Set();
+  let lastId = 0;
+  function noteIds(rows) {
+    (rows || []).forEach(r => { if (r && r.id != null) { seen.add(String(r.id)); if (Number(r.id) > lastId) lastId = Number(r.id); } });
+  }
   async function draw() {
     const f = ['select=*', 'user_id=eq.' + encodeURIComponent(userId), 'order=created_at.asc', 'limit=300'];
     if (sessionId) f.push('session_id=eq.' + encodeURIComponent(sessionId));
     let msgs = [];
     try { msgs = await api('/rest/v1/support_messages?' + f.join('&')); } catch (e) { msgs = []; }
+    seen.clear(); lastId = 0; noteIds(msgs);
     const lastCust = msgs.slice().reverse().find(x => x.sender !== 'admin');
     custLang = lastCust ? langOf(lastCust.body) : null;
     if (!targetLang) targetLang = custLang || 'ar';
@@ -292,8 +298,12 @@ async function supportOpen(userId, sessionId, whoName) {
       try {
         const payload = { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false };
         if (HAS_REPLY_LANG) payload.reply_lang = targetLang || 'ar';
-        await api('/rest/v1/support_messages', { method: 'POST', prefer: 'return=minimal', body: payload });
-        toast('اتبعت', 'ok'); ta.value = ''; typingHint(); await draw();
+        /* بنستقبل الصف اللي اتكتب ونضيفه في نفس اللحظة، من غير ما نعيد رسم المحادثة كلها */
+        const made = await api('/rest/v1/support_messages', { method: 'POST', prefer: 'return=representation', body: payload });
+        const rec = Array.isArray(made) ? made[0] : made;
+        ta.value = ''; typingHint();
+        if (rec && rec.id != null) { window.__threadLive(rec); } else { await draw(); }
+        toast('اتبعت', 'ok');
         if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload();
       } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
     };
@@ -309,6 +319,8 @@ async function supportOpen(userId, sessionId, whoName) {
     if (!rec) return;
     if (sessionId && rec.session_id && rec.session_id !== sessionId) return;
     if (rec.user_id && rec.user_id !== userId) return;
+    if (rec.id != null && seen.has(String(rec.id))) return;
+    if (rec.id != null) { seen.add(String(rec.id)); if (Number(rec.id) > lastId) lastId = Number(rec.id); }
     const mb = m.body.querySelector('#msgBox'); if (!mb) return;
     if (mb.querySelector('.empty')) mb.innerHTML = '';
     mb.insertAdjacentHTML('beforeend', msgBubble(rec));
@@ -316,7 +328,17 @@ async function supportOpen(userId, sessionId, whoName) {
     if (rec.sender !== 'admin') { const l = langOf(rec.body); if (l) { custLang = l; langHint(); typingHint(); } }
     if (rec.sender === 'customer') { try { rpc('support_mark_read', { p_user: userId }); } catch (e) { } }
   };
-  m.el.addEventListener('remove', () => { window.__threadLive = null; });
+  /* شبكة أمان: لو الريل تايم وقع أو رسالة ضاعت، بنسأل عن أي رسالة أحدث من آخر واحدة شوفناها */
+  async function catchUp() {
+    const f = ['select=*', 'user_id=eq.' + encodeURIComponent(userId), 'id=gt.' + lastId, 'order=id.asc', 'limit=100'];
+    if (sessionId) f.push('session_id=eq.' + encodeURIComponent(sessionId));
+    try {
+      const rows = await api('/rest/v1/support_messages?' + f.join('&'));
+      (rows || []).forEach(r => window.__threadLive(r));
+    } catch (e) { }
+  }
+  const pollT = setInterval(catchUp, 15000);
+  m.el.addEventListener('remove', () => { clearInterval(pollT); window.__threadLive = null; });
   await draw();
 }
 

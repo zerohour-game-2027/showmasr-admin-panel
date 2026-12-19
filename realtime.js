@@ -97,6 +97,8 @@ function onSupportRow(rec) {
     }
     refreshSupportBadge();
   }
+  /* المحادثة المفتوحة: الرسالة تتضاف جوّاها على طول (العميل أو أي موظف تاني) */
+  if (typeof window.__threadLive === 'function') { try { window.__threadLive(rec); } catch (e) { } }
   if (typeof window.__supportLive === 'function') window.__supportLive(rec, mine);
 }
 
