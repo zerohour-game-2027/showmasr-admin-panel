@@ -82,13 +82,18 @@ async function orderOpen(id) {
     const itemsSum = items.reduce((s, it) => s + (Number(it.line_total) || 0), 0);
     /* لو إجمالي الطلب فاضي أو صفر والبنود ليها قيمة، بنعرض مجموع البنود بدل الصفر */
     const subtotalShown = (o.subtotal != null && o.subtotal !== '' && !(Number(o.subtotal) === 0 && itemsSum > 0)) ? o.subtotal : (itemsSum || o.subtotal || 0);
+    const grandTotal = (Number(subtotalShown) || 0) + (Number(o.print_total) || 0) + (Number(o.design_total) || 0) + (Number(o.shipping_amount) || 0);
+    /* بيانات التواصل جاية من لقطة وقت الطلب (sm_order_contact)؛ لو مفيش صف بنقول ليه بدل ما نخفي البلوك في صمت. */
+    const contactBlock = contact
+      ? `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px">${esc(contact.phone || 'مفيش موبايل')} · ${esc(contact.address || 'مفيش عنوان')}</div></div>`
+      : `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px" class="muted">${can('customers_contact') ? 'مفيش بيانات تواصل مسجلة على الطلب — راجع ملف العميل' : 'محتاج صلاحية «بيانات تواصل العملاء» عشان تشوف الموبايل والعنوان'}</div></div>`;
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
         <div class="field"><label>العميل</label><div><b>${esc(custName(o.user_id))}</b></div></div>
         <div class="field"><label>تاريخ الطلب</label><div>${dt(o.created_at)}</div></div>
         <div class="field"><label>الحالة</label><div id="curStatus">${stPill(o.status)}</div></div>
       </div>
-      ${contact ? `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px">${esc(contact.phone || '')} · ${esc(contact.address || '')}</div></div>` : ''}
+      ${contactBlock}
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
         ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th></tr></thead><tbody>` +
           items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
@@ -101,6 +106,7 @@ async function orderOpen(id) {
         <div class="card"><div class="k">طباعة + تصميم</div><div class="v">${money((o.print_total || 0) + (o.design_total || 0))}</div></div>
         <div class="card"><div class="k">الشحن (${esc(o.shipping_method || '—')})</div><div class="v">${money(o.shipping_amount)}</div></div>
       </div>
+      <div class="card" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between"><div class="k">الإجمالي (مع الشحن)</div><div class="v">${money(grandTotal)}</div></div>
       <div class="sect"><h4>تغيير الحالة</h4>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <select id="nstatus" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px">
