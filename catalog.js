@@ -261,6 +261,10 @@ async function productEditor(id, presetCat) {
   }
   const catVals = [];
   CATS.list.forEach(c => { const n = c.name || c.id; if (catVals.indexOf(n) < 0) catVals.push(n); });
+  /* أنظمة التسعير المعروفة + أي قيمة محفوظة مش معروفة بتتضاف زي ما هي عشان الحفظ ما يغيّرهاش */
+  const curPmode = p.pricing_mode || 'legacy';
+  const pmodeOpts = [['legacy', 'سعر أساسي + شرائح (الافتراضي)'], ['simple', 'سعر واحد لكل قطعة (simple)'], ['tier', 'شرائح سعرية (tier)'], ['material', 'مواد / مقاسات (material)']];
+  if (!pmodeOpts.some(o => o[0] === curPmode)) pmodeOpts.push([curPmode, curPmode + ' — قيمة محفوظة']);
   const curCat = catLabel(p.cat);
   if (curCat && catVals.indexOf(curCat) < 0) catVals.push(curCat);
   const catOpts = catVals.map(n => `<option value="${esc(n)}" ${curCat === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -293,7 +297,7 @@ async function productEditor(id, presetCat) {
       <div class="field"><label>وحدة الكمية</label><input id="f_qtyunit" value="${esc(p.qty_unit || '')}" placeholder="علبة / متر / كيلو"></div>
       <div class="field"><label>السعر الأساسي</label><input id="f_base" type="number" step="any" value="${p.base == null ? 0 : p.base}"></div>
       <div class="field"><label>نص الوحدة</label><input id="f_unit" value="${esc(p.unit || '')}" placeholder="ج.م / علبة"></div>
-      <div class="field"><label>نظام التسعير</label><select id="f_pmode"><option value="legacy" ${(p.pricing_mode || "legacy") === "legacy" ? "selected" : ""}>سعر أساسي + شرائح (الافتراضي)</option><option value="tier" ${p.pricing_mode === "tier" ? "selected" : ""}>شرائح سعرية</option><option value="material" ${p.pricing_mode === "material" ? "selected" : ""}>مواد / مقاسات</option></select><small>لو المنتج ليه مواد ومقاسات بأسعارها، اختار «مواد / مقاسات» والسعر الأساسي بيتساب 0.</small></div>
+      <div class="field"><label>نظام التسعير</label><select id="f_pmode">${pmodeOpts.map(o => `<option value="${esc(o[0])}" ${o[0] === curPmode ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select><small>لو المنتج ليه مواد ومقاسات بأسعارها، اختار «مواد / مقاسات» والسعر الأساسي بيتساب 0.</small></div>
     </div>
     <div class="grid2" style="margin-top:10px">
       <div class="field"><label>خيار 1 — عنوان</label><input id="f_o1lab" value="${esc(p.opt1_lab || '')}"></div>
@@ -463,8 +467,14 @@ async function productEditor(id, presetCat) {
       /* required columns: never send null where the table says NOT NULL */
       const REQ_NUM = { designs_max: 1, min_qty: 1, step: 1, per: 1, base: 0, sort: 0, design_fee_logo: 0, design_fee_layout: 0, design_extra_price: 0 };
       const REQ_TXT = { icon: 'box', pricing_mode: 'legacy', qty_unit: 'قطعة', unit: 'ج.م / قطعة', unit_kind: 'piece', price_unit: 'piece', description: '' };
-      Object.keys(REQ_TXT).forEach(k => { if (body[k] == null || body[k] === '') body[k] = REQ_TXT[k]; });
-      Object.keys(REQ_NUM).forEach(k => { if (body[k] == null) body[k] = REQ_NUM[k]; });
+      /* تعديل: الحقل الفاضي مايتكتبش بقيمة من عندنا — بنسيبه زي ما هو في الداتابيز.
+         إنشاء: لازم قيمة افتراضية للأعمدة اللي مش بتقبل فاضي. */
+      Object.keys(REQ_TXT).forEach(k => {
+        if (body[k] == null || body[k] === '') { if (id) delete body[k]; else body[k] = REQ_TXT[k]; }
+      });
+      Object.keys(REQ_NUM).forEach(k => {
+        if (body[k] == null) { if (id) delete body[k]; else body[k] = REQ_NUM[k]; }
+      });
       Object.keys(body).forEach(k => { if (body[k] === null && ['tiers','qty_discounts','print_grid','print_overlap_grid','images','opt1','opt2'].indexOf(k) >= 0) body[k] = (k === 'tiers' || k === 'images' || k === 'opt1' || k === 'opt2') ? [] : {}; });
       let pid = id;
       if (id) {
