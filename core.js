@@ -265,7 +265,7 @@ VIEWS.dashboard = {
   async render(el) {
     const canOrders = can('orders_view');
     let orders = [], hidden = null;
-    try { orders = canOrders ? (await api('/rest/v1/orders?select=id,status,est_price,subtotal,quote_needed,created_at,user_id,item_count&order=created_at.desc&limit=300')) || [] : []; } catch (e) { orders = []; }
+    try { orders = canOrders ? (await api('/rest/v1/orders?select=id,status,est_price,subtotal,quote_needed,created_at,user_id,item_count,customer_name&order=created_at.desc&limit=300')) || [] : []; } catch (e) { orders = []; }
     try { const r = await api('/rest/v1/products?select=id&active=eq.false', { count: true }); hidden = r.total; } catch (e) { hidden = null; }
 
     const now = new Date();
@@ -305,7 +305,7 @@ VIEWS.dashboard = {
     if (!recent.length) { box.innerHTML = '<div class="empty">مفيش طلبات لسه</div>'; return; }
     box.innerHTML = `<table><thead><tr><th>الطلب</th><th>العميل</th><th>القطع</th><th>القيمة</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>` +
       recent.map(o => `<tr><td class="mono"><a href="#/orders">${esc(o.id)}</a></td>
-        <td>${esc(typeof custName === 'function' ? custName(o.user_id) : '—')}</td>
+        <td>${esc(o.customer_name || (typeof custName === 'function' ? custName(o.user_id) : '—'))}</td>
         <td class="num">${o.item_count == null ? '—' : o.item_count}</td>
         <td class="num">${o.quote_needed ? '<span class="pill warn">مستني تسعير</span>' : money(o.est_price || o.subtotal || 0)}</td>
         <td>${typeof stPill === 'function' ? stPill(o.status) : esc(o.status || '')}</td>

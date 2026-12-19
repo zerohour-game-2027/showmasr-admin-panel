@@ -24,11 +24,18 @@ const PROD_FIXED_CATS = ['تغليف', 'طباعة', 'دعاية'];
 const catLabel = (v) => { const t = String(v || '').trim(); if (!t) return ''; const c = (CATS.list || []).find(x => x.id === t || x.name === t); return c ? c.name : t; };
 const FOLD_OPEN = {};
 
+const PSTATE = { sel: new Set(), filter: '', cat: '' };
+const PFOLD_SHOWN = {};
+const PPER = 20;
+
 VIEWS.products = {
   title: 'المنتجات',
   async render(el) {
     await loadTaxonomy(true);
     let tab = 'list', q = S.query.q || '';
+    PSTATE.sel.clear(); PSTATE.filter = ''; PSTATE.cat = '';
+    Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]);
+    const catOpts = CATS.list.map(c => `<option value="${esc(c.name || c.id)}">${esc(c.name || c.id)}</option>`).join('');
     el.innerHTML = `<div class="panel">
       <div class="bar">
         <div class="seg" id="pseg">
@@ -36,76 +43,202 @@ VIEWS.products = {
           <button data-tab="tax">الأقسام والفئات</button>
         </div>
         <div class="sp"></div>
-        <input id="pq" placeholder="بحث بالاسم" value="${esc(q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:190px">
+        <input id="pq" placeholder="بحث بالاسم أو الكود" value="${esc(q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:170px">
+        <select id="pflt" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px">
+          <option value="">كل المنتجات</option>
+          <option value="hidden">المخفي بس</option>
+          <option value="noimg">من غير صور</option>
+          <option value="nogroup">من غير فئة</option>
+        </select>
+        <select id="pcat" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px">
+          <option value="">كل الأقسام</option>${catOpts}
+        </select>
         <button class="btn primary" id="pnew">+ منتج جديد</button>
       </div>
+      <div id="pbulk"></div>
       <div id="ptab"></div></div>`;
     const body = $('#ptab');
     const paint = () => {
       $('#pseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-      if (tab === 'tax') { VIEWS.categories.render(body); return; }
+      if (tab === 'tax') { $('#pbulk').innerHTML = ''; VIEWS.categories.render(body); return; }
       drawFolders(body, q);
     };
     $('#pseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; paint(); };
-    $('#pq').oninput = () => { clearTimeout(window.__pqT); window.__pqT = setTimeout(() => { q = $('#pq').value.trim(); if (tab === 'list') drawFolders(body, q); }, 350); };
+    $('#pq').oninput = () => { clearTimeout(window.__pqT); window.__pqT = setTimeout(() => { q = $('#pq').value.trim(); Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list') drawFolders(body, q); }, 350); };
+    $('#pflt').onchange = () => { PSTATE.filter = $('#pflt').value; Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list') drawFolders(body, q); };
+    $('#pcat').onchange = () => { PSTATE.cat = $('#pcat').value; Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list') drawFolders(body, q); };
     $('#pnew').onclick = () => productEditor(null);
     paint();
   }
 };
 
+/* شريط التحديد المتعدد: إظهار/إخفاء/نقل قسم/سعر — بيظهر لما يكون فيه منتجات محددة */
+function drawBulkBar(box, q, rows) {
+  const el = $('#pbulk'); if (!el) return;
+  const n = PSTATE.sel.size;
+  if (!n) { el.innerHTML = ''; return; }
+  const cats = CATS.list.map(c => `<option value="${esc(c.name || c.id)}">${esc(c.name || c.id)}</option>`).join('');
+  el.innerHTML = `<div class="bulkbar">
+    <b>${n} منتج محدد</b><div class="sp"></div>
+    <button class="btn sm" data-bulk="show">إظهار</button>
+    <button class="btn sm" data-bulk="hide">إخفاء</button>
+    <select id="bulkcat" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px">${cats}</select>
+    <button class="btn sm" data-bulk="move">نقل للقسم</button>
+    <button class="btn sm" data-bulk="price">تعديل السعر الأساسي</button>
+    <button class="btn sm" data-bulk="clear">إلغاء التحديد</button>
+  </div>`;
+  const apply = async (body, label) => {
+    const ids = Array.from(PSTATE.sel);
+    if (!ids.length) return;
+    el.querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      await api('/rest/v1/products?id=in.(' + ids.map(encodeURIComponent).join(',') + ')', { method: 'PATCH', body: body, prefer: 'return=minimal' });
+      toast(label + ' — ' + ids.length + ' منتج', 'ok');
+      PSTATE.sel.clear();
+      drawFolders(box, q);
+    } catch (e) {
+      toast('فشل: ' + (e.message || e), 'bad');
+      el.querySelectorAll('button').forEach(b => b.disabled = false);
+    }
+  };
+  el.querySelector('[data-bulk="show"]').onclick = () => apply({ active: true }, 'اتظهروا');
+  el.querySelector('[data-bulk="hide"]').onclick = () => apply({ active: false }, 'اتخفوا');
+  el.querySelector('[data-bulk="clear"]').onclick = () => { PSTATE.sel.clear(); drawFolders(box, q); };
+  el.querySelector('[data-bulk="move"]').onclick = () => {
+    const cat = $('#bulkcat').value;
+    if (!cat) return;
+    apply({ cat: cat, group_id: null }, 'اتنقلوا لقسم ' + cat);
+  };
+  el.querySelector('[data-bulk="price"]').onclick = () => {
+    const v = prompt('السعر الأساسي الجديد للمنتجات المحددة (رقم بالجنيه):');
+    if (v === null) return;
+    const num = Number(v);
+    if (!isFinite(num) || num < 0) { toast('سعر غير صالح', 'bad'); return; }
+    apply({ base: num }, 'السعر الأساسي بقى ' + num + ' ج.م');
+  };
+}
+
 /* نفس تقسيم لوحة التطبيق: فولدر لكل قسم، والمنتجات جواه، و«+ منتج في <القسم>» تحت */
 async function drawFolders(box, q) {
   box.innerHTML = '<div class="empty">جاري التحميل…</div>';
   const f = ['select=id,name,cat,group_id,active,hot,sort,base,min_qty,qty_unit,images,product_materials(prices,active)'];
-  if (q) f.push('name=ilike.*' + encodeURIComponent(q) + '*');
+  if (q) f.push('or=(name.ilike.*' + encodeURIComponent(q) + '*,id.ilike.*' + encodeURIComponent(q) + '*)');
   f.push('order=sort.asc,created_at.desc', 'limit=1000');
   let rows = [];
   try { rows = await api('/rest/v1/products?' + f.join('&')); }
   catch (e) { box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; return; }
+  if (!Array.isArray(rows)) rows = [];
+  const totalAll = rows.length;
+  const onAll = rows.filter(p => p.active).length;
+  if (PSTATE.filter === 'hidden') rows = rows.filter(p => !p.active);
+  if (PSTATE.filter === 'noimg') rows = rows.filter(p => !p.images || !p.images.length);
+  if (PSTATE.filter === 'nogroup') rows = rows.filter(p => !p.group_id);
+  if (PSTATE.cat) rows = rows.filter(p => (catLabel(p.cat) || 'من غير تصنيف') === PSTATE.cat);
+
   const map = {}, order = [];
   rows.forEach(p => { const c = catLabel(p.cat) || 'من غير تصنيف'; if (!map[c]) { map[c] = []; order.push(c); } map[c].push(p); });
   const fixed = PROD_FIXED_CATS.filter(c => map[c]);
   const rest = order.filter(c => fixed.indexOf(c) < 0).sort((a, b) => String(a).localeCompare(String(b), 'ar'));
   const cats = fixed.concat(rest);
-  if (!cats.length) { box.innerHTML = '<div class="empty">مفيش منتجات مطابقة</div>'; return; }
+
+  const head = `<div class="pstat"><b>${totalAll}</b> منتج · <b>${onAll}</b> ظاهر · <b>${totalAll - onAll}</b> مخفي` +
+    ((PSTATE.filter || PSTATE.cat || q) ? ` · نتيجة الفلتر: <b>${rows.length}</b>` : '') + `</div>`;
+  if (!cats.length) { box.innerHTML = head + '<div class="empty">مفيش منتجات مطابقة</div>'; drawBulkBar(box, q, rows); return; }
   const gname = (id) => (CATS.groups.find(g => g.id === id) || {}).name || '';
-  box.innerHTML = cats.map(c => {
+  box.innerHTML = head + cats.map(c => {
     const list = map[c], on = list.filter(p => p.active).length;
-    const open = FOLD_OPEN[c] !== false;
+    const open = FOLD_OPEN[c] === true;
+    const shown = PFOLD_SHOWN[c] || PPER;
+    const part = list.slice(0, shown);
     return `<div class="fold${open ? ' open' : ''}" data-cat="${esc(c)}">
       <div class="fold-h"><span class="fold-i">${icoFolder()}</span>
         <span class="fold-m"><span class="fold-t">${esc(c)}</span><span class="fold-s">${list.length} منتج · ${on} ظاهر</span></span>
         <span class="fold-a">${open ? '▴' : '▾'}</span></div>
-      ${open ? `<div class="fold-b"><table><thead><tr><th></th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>أقل كمية</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
-        list.map(p => `<tr>
+      ${open ? `<div class="fold-b"><table><thead><tr><th style="width:34px"><input type="checkbox" class="pall" data-cat="${esc(c)}"></th><th></th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>أقل كمية</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
+        part.map(p => `<tr>
+          <td><input type="checkbox" class="psel" data-id="${esc(p.id)}" ${PSTATE.sel.has(p.id) ? 'checked' : ''}></td>
           <td>${p.images && p.images[0] ? `<img class="thumb" src="${imgUrl(p.images[0])}" alt="">` : '<span class="thumb ph">—</span>'}</td>
           <td><b>${esc(p.name)}</b><div class="muted mono">${esc(p.id)}</div></td>
           <td>${esc(gname(p.group_id))}</td>
           <td class="num">${money(priceOf(p))}</td>
           <td class="num">${money(p.min_qty)} ${esc(p.qty_unit || '')}</td>
           <td><button class="btn sm" data-tog="${esc(p.id)}" title="إظهار/إخفاء">${p.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</button></td>
-          <td class="row-actions"><button class="btn sm" data-edit="${esc(p.id)}">تعديل</button></td></tr>`).join('') +
-        '</tbody></table><button class="btn sm padd" data-add="' + esc(c) + '">+ منتج في ' + esc(c) + '</button></div>' : ''}
+          <td class="row-actions"><button class="btn sm" data-edit="${esc(p.id)}">تعديل</button><button class="btn sm" data-dup="${esc(p.id)}" title="نسخة من المنتج">نسخ</button></td></tr>`).join('') +
+        '</tbody></table>' +
+        (list.length > shown ? `<button class="btn sm padd" data-more="${esc(c)}">عرض المزيد (${list.length - shown} متبقي)</button>` : '') +
+        `<button class="btn sm padd" data-add="${esc(c)}">+ منتج في ${esc(c)}</button></div>` : ''}
     </div>`;
   }).join('');
+  drawBulkBar(box, q, rows);
 
   box.querySelectorAll('.fold-h').forEach(h => h.onclick = () => {
     const c = h.parentNode.getAttribute('data-cat');
-    FOLD_OPEN[c] = FOLD_OPEN[c] === false;
+    FOLD_OPEN[c] = FOLD_OPEN[c] !== true;
+    drawFolders(box, q);
+  });
+  box.querySelectorAll('[data-more]').forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const c = b.getAttribute('data-more');
+    PFOLD_SHOWN[c] = (PFOLD_SHOWN[c] || PPER) + PPER * 2;
     drawFolders(box, q);
   });
   box.querySelectorAll('[data-edit]').forEach(b => b.onclick = (e) => { e.stopPropagation(); productEditor(b.getAttribute('data-edit')); });
+  box.querySelectorAll('[data-dup]').forEach(b => b.onclick = (e) => { e.stopPropagation(); duplicateProduct(b.getAttribute('data-dup')); });
   box.querySelectorAll('[data-add]').forEach(b => b.onclick = (e) => { e.stopPropagation(); productEditor(null, b.getAttribute('data-add')); });
+  box.querySelectorAll('.psel').forEach(cb => cb.onchange = () => {
+    const id = cb.getAttribute('data-id');
+    if (cb.checked) PSTATE.sel.add(id); else PSTATE.sel.delete(id);
+    drawBulkBar(box, q, rows);
+  });
+  box.querySelectorAll('.pall').forEach(cb => cb.onchange = () => {
+    const list = map[cb.getAttribute('data-cat')] || [];
+    list.forEach(p => { if (cb.checked) PSTATE.sel.add(p.id); else PSTATE.sel.delete(p.id); });
+    drawFolders(box, q);
+  });
   box.querySelectorAll('[data-tog]').forEach(b => b.onclick = async (e) => {
     e.stopPropagation();
     const id = b.getAttribute('data-tog');
     const cur = rows.find(x => x.id === id);
+    if (!cur) return;
+    b.disabled = true;
     try {
       await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { active: !cur.active }, prefer: 'return=minimal' });
-      toast(!cur.active ? 'المنتج ظاهر للعملاء' : 'المنتج اتخفي'); drawFolders(box, q);
+      cur.active = !cur.active;
+      /* بنحدّث الصف والعدّاد في مكانهم بدل ما نعيد تحميل القايمة كلها */
+      b.innerHTML = cur.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>';
+      const fold = b.closest('.fold');
+      if (fold) {
+        const list = map[fold.getAttribute('data-cat')] || [];
+        const sub = fold.querySelector('.fold-s');
+        if (sub) sub.textContent = list.length + ' منتج · ' + list.filter(p => p.active).length + ' ظاهر';
+      }
+      toast(cur.active ? 'المنتج ظاهر للعملاء' : 'المنتج اتخفي', 'ok');
     } catch (err) { toast('مش قادر أغيّر: ' + (err.message || err), 'bad'); }
+    finally { b.disabled = false; }
   });
 }
+
+/* نسخ منتج: بيكرّر كل الحقول والمواد والصور، والنسخة تبدأ مخفية عشان ماتظهرش للعملاء قبل المراجعة */
+async function duplicateProduct(id) {
+  let p = null;
+  try { const r = await api('/rest/v1/products?select=*&id=eq.' + encodeURIComponent(id)); p = r && r[0]; } catch (e) { }
+  if (!p) { toast('المنتج مش موجود', 'bad'); return; }
+  const mats = await api('/rest/v1/product_materials?select=*&product_id=eq.' + encodeURIComponent(id) + '&order=sort.asc').catch(() => []) || [];
+  const newId = 'p-' + Date.now().toString(36);
+  const body = Object.assign({}, p, { id: newId, name: (p.name || 'منتج') + ' — نسخة', active: false, created_at: undefined, updated_at: undefined });
+  delete body.created_at; delete body.updated_at;
+  try {
+    await api('/rest/v1/products', { method: 'POST', body: body, prefer: 'return=minimal' });
+    for (const m of mats) {
+      const row = Object.assign({}, m, { product_id: newId });
+      delete row.id;
+      await api('/rest/v1/product_materials', { method: 'POST', body: row, prefer: 'return=minimal' });
+    }
+    toast('اتعملت نسخة مخفية — عدّلها واحفظ', 'ok');
+    productEditor(newId);
+  } catch (e) { toast('النسخ فشل: ' + (e.message || e), 'bad'); }
+}
+
 function icoFolder() {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" style="width:19px;height:19px"><path d="M3.5 8a2 2 0 0 1 2-2h3.3l1.9 2.3h7.8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg>';
 }

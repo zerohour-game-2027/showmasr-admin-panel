@@ -70,11 +70,11 @@ a{color:var(--brand-ink);text-decoration:none}
 .card .k{color:var(--muted);font-size:12.5px}
 .card .v{font-size:24px;font-weight:700;margin-top:6px}
 .card .n{color:var(--muted);font-size:12px;margin-top:4px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;overflow-x:auto}
 .panel .bar{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .panel .bar b{font-size:14px}
 .panel .bar .sp{flex:1}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
+table{width:auto;min-width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);vertical-align:middle}
 th{background:#fafbfc;color:#475467;font-weight:600;font-size:12.5px;white-space:nowrap}
 tbody tr:hover{background:#fcfcfd}
@@ -181,7 +181,7 @@ td.num{font-variant-numeric:tabular-nums}
 .fold-t{font-weight:800;font-size:13.5px}
 .fold-s{font-size:11.5px;color:#6b7280}
 .fold-a{color:#98a2b3}
-.fold-b{padding:0 10px 12px}
+.fold-b{padding:0 10px 12px;overflow-x:auto}
 .fold-b table{margin-top:6px}
 .padd{margin-top:10px;width:100%;border-style:dashed;color:var(--brand)}
 
@@ -220,3 +220,10 @@ td.num{font-variant-numeric:tabular-nums}
 .secrow{display:flex;align-items:center;justify-content:space-between;margin:2px 0 10px}
 .secrow b{font-size:14px}
 .secrow .muted{font-size:12px}
+
+/* شريط إحصاء فوق جداول المنتجات + شريط التحديد المتعدد */
+.pstat{padding:10px 14px;font-size:12.5px;color:#475467;background:#fbfcfd;border-bottom:1px solid var(--line)}
+.pstat b{color:#101828}
+.bulkbar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff7ed;border-bottom:1px solid #f3d9b5;flex-wrap:wrap}
+.bulkbar b{font-size:13px;color:#9a3412}
+.modal .mb{overflow-x:auto}

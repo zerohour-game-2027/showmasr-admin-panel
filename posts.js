@@ -36,6 +36,11 @@ function slugLatin(title) {
 VIEWS.posts = {
   title: 'المقالات',
   async render(el) {
+    /* الحماية في الشاشة نفسها مش في أيقونة «الإدارة» بس — الرابط ممكن يتكتب بإيد */
+    if (!can('posts_manage')) {
+      el.innerHTML = '<div class="panel"><div class="empty">القسم ده محتاج صلاحية «إدارة المقالات» — اطلبها من المالك.</div></div>';
+      return;
+    }
     el.innerHTML = `<div class="panel"><div class="bar"><b>المقالات</b><div class="sp"></div>
         <span class="muted" style="font-size:11.5px">كل مقال منشور بيطلع صفحة ثابتة على showmasr.com/blog/ — الموقع بيبنيها لوحده خلال نص ساعة</span>
         <button class="btn primary" id="psNew">+ مقال جديد</button></div>
