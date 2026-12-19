@@ -261,11 +261,49 @@ async function supportOpen(userId, sessionId, whoName) {
     } catch (e) { }
   }
 
+  let prevSessions = [];
+  let prevOpen = false;
   const seen = new Set();
   let lastId = 0;
   function noteIds(rows) {
     (rows || []).forEach(r => { if (r && r.id != null) { seen.add(String(r.id)); if (Number(r.id) > lastId) lastId = Number(r.id); } });
   }
+  /* الشكاوي القديمة للعميل: قايمة مقفولة فوق المحادثة، بتتفتح لما الموظف يحتاجها بس */
+  async function loadPrev() {
+    try {
+      const rows = await api('/rest/v1/sm_support_sessions?select=id,opened_at,closed_at,solved&user_id=eq.' + encodeURIComponent(userId) + '&order=opened_at.desc&limit=20');
+      prevSessions = (rows || []).filter(r => r.id && r.id !== sessionId);
+    } catch (e) { prevSessions = []; }
+  }
+  function prevHtml() {
+    if (!prevSessions.length) return '';
+    const cards = prevSessions.map(s => `<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;margin-top:6px">
+        <span style="font-size:12px">${dt(s.opened_at)}</span>
+        <span class="pill ${s.closed_at ? '' : 'ok'}" style="font-size:11px">${s.closed_at ? 'مقفول' : 'مفتوح'}${s.solved ? ' · محلول' : ''}</span>
+        <div style="flex:1"></div>
+        <button class="btn sm" data-prev="${esc(String(s.id))}">افتح</button></div>`).join('');
+    return `<div style="margin-bottom:10px">
+        <button id="prevToggle" class="btn sm" style="width:100%;display:flex;justify-content:space-between;align-items:center">
+          <span>طلبات الدعم (${prevSessions.length})</span><span id="prevCaret">${prevOpen ? '▴' : '▾'}</span></button>
+        <div id="prevList" style="display:${prevOpen ? 'block' : 'none'}">${cards}</div>
+      </div>`;
+  }
+  function bindPrev() {
+    const t = m.body.querySelector('#prevToggle');
+    if (t) t.onclick = () => {
+      prevOpen = !prevOpen;
+      const list = m.body.querySelector('#prevList');
+      if (list) list.style.display = prevOpen ? 'block' : 'none';
+      const c = m.body.querySelector('#prevCaret'); if (c) c.textContent = prevOpen ? '▴' : '▾';
+    };
+    m.body.querySelectorAll('[data-prev]').forEach(b => b.onclick = async () => {
+      sessionId = b.getAttribute('data-prev');
+      prevOpen = false;
+      await loadPrev();
+      await draw();
+    });
+  }
+
   async function draw() {
     const f = ['select=*', 'user_id=eq.' + encodeURIComponent(userId), 'order=created_at.asc', 'limit=300'];
     if (sessionId) f.push('session_id=eq.' + encodeURIComponent(sessionId));
@@ -276,9 +314,11 @@ async function supportOpen(userId, sessionId, whoName) {
     custLang = lastCust ? langOf(lastCust.body) : null;
     if (!targetLang) targetLang = custLang || 'ar';
     m.el.querySelector('.dock-head b').textContent = whoName || custName(userId);
-    m.body.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+    m.body.innerHTML = `${prevHtml()}
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
         <span id="langHint" class="pill" style="display:none"></span><div style="flex:1"></div></div>
       <div id="msgBox">${msgs.length ? msgs.map(msgBubble).join('') : '<div class="empty">مفيش رسائل</div>'}</div>`;
+    bindPrev();
     m.foot.innerHTML = `<div class="field"><textarea id="replyBody" placeholder="اكتب الرد…" style="min-height:64px"></textarea>
         <small id="langWarn" style="color:#b54708"></small></div>
       <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
@@ -373,6 +413,7 @@ async function supportOpen(userId, sessionId, whoName) {
       (rows || []).forEach(r => window.__threadLive(r));
     } catch (e) { }
   }
+  await loadPrev();
   const pollT = setInterval(catchUp, 15000);
   m.el.addEventListener('remove', () => { clearInterval(pollT); window.__threadLive = null; window.__threadUpdate = null; });
   await draw();
