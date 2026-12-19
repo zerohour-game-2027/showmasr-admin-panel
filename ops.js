@@ -120,6 +120,12 @@ async function orderOpen(id) {
         <button class="btn sm" id="saveNotes" style="margin-top:8px">حفظ الملاحظات</button>
       </div>`;
     $('#closeModal').onclick = m.close;
+    /* سجل التغييرات: الحالة والملاحظات الداخلية بتتسجل بمين عملها وامتى عبر sm_audit_order
+       (دالة بتتأكد من صلاحية orders_view الأول). لو التسجيل فشل التغيير بيبقى محفوظ وبنقول للموظف. */
+    const audit = async (action, detail) => {
+      try { await rpc('sm_audit_order', { p_action: action, p_order: id, p_detail: detail }); }
+      catch (e) { toast('اتحفظ التغيير بس السجل ماسجّلش', 'bad'); }
+    };
     $('#saveStatus').onclick = async () => {
       const s = $('#nstatus').value;
       const body = { status: s };
@@ -127,11 +133,16 @@ async function orderOpen(id) {
       try {
         await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=minimal' });
         $('#curStatus').innerHTML = stPill(s); toast('اتحدثت الحالة', 'ok');
+        if (s !== o.status) { await audit('order_status', (STATUS[o.status] || o.status || '—') + ' ← ' + (STATUS[s] || s)); o.status = s; }
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
     };
     $('#saveNotes').onclick = async () => {
-      try { await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { notes: $('#onotes').value.trim() || null }, prefer: 'return=minimal' }); toast('اتحفظت الملاحظات', 'ok'); }
-      catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      const note = $('#onotes').value.trim() || null;
+      try {
+        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { notes: note }, prefer: 'return=minimal' });
+        toast('اتحفظت الملاحظات', 'ok');
+        if ((note || '') !== (o.notes || '')) { await audit('order_notes', note ? ('ملاحظات: ' + note) : 'تمسح الملاحظات'); o.notes = note; }
+      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
     };
   } catch (e) { showErr(m.body, e); }
 }
