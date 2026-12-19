@@ -33,7 +33,7 @@ const RT = {
     const msg = {
       topic: 'realtime:' + this.table, event: 'phx_join',
       payload: {
-        config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [{ event: 'INSERT', schema: 'public', table: this.table }] },
+        config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [{ event: 'INSERT', schema: 'public', table: this.table }, { event: 'UPDATE', schema: 'public', table: this.table }] },
         access_token: tok
       },
       ref: String(++this.ref)
@@ -54,7 +54,11 @@ const RT = {
     if (m.event === 'postgres_changes') {
       const p = m.payload || {};
       const rec = (p.data && p.data.record) || p.record || null;
-      if (rec && this.onRow) this.onRow(rec);
+      const type = (p.data && p.data.type) || p.type || 'INSERT';
+      if (!rec) return;
+      /* تحديث صف (زي ما الترجمة بتتكتب) مش رسالة جديدة */
+      if (type === 'UPDATE') { if (typeof window.__threadUpdate === 'function') { try { window.__threadUpdate(rec); } catch (e) { } } return; }
+      if (this.onRow) this.onRow(rec);
     }
   },
   retryLater() {

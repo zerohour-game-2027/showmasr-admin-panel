@@ -139,13 +139,15 @@ function msgBubble(x) {
   const fromLang = detected || (x.body_tr_lang === 'en' ? 'ar' : x.body_tr_lang === 'ar' ? 'en' : null);
   const fromLabel = fromLang === 'en' ? 'إنجليزي' : fromLang === 'ar' ? 'عربي' : 'لغة تانية';
   const shown = tr || orig;
-  return `<div class="bubble" style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
+  const needTr = x.sender !== 'admin' && !tr && (x.id != null);
+  return `<div class="bubble" id="m${x.id != null ? esc(String(x.id)) : ''}" style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
     <div style="max-width:78%;background:${x.sender === 'admin' ? '#eef2f6' : '#fff4e8'};border:1px solid var(--line);border-radius:10px;padding:8px 11px">
       <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}${detected === 'en' ? ' · <span class="pill">EN</span>' : detected === 'ar' ? '' : ''}</div>
       ${tr ? `<div class="trline">الرسالة مترجمة من ${fromLabel}</div>` : ''}
       <div class="btext" dir="auto" style="white-space:pre-wrap">${esc(shown)}</div>
       ${tr ? `<details class="borig"><summary>النص الأصلي (${fromLabel})</summary><div dir="auto">${esc(orig)}</div></details>` : ''}
       ${x.attachment ? `<div style="margin-top:6px"><a href="${SB}/storage/v1/object/public/support/${encodeURIComponent(x.attachment)}" target="_blank" rel="noopener">${esc(x.attachment_name || 'مرفق')}</a></div>` : ''}
+      ${needTr ? `<div style="margin-top:5px"><a href="#" class="trask" data-mid="${esc(String(x.id))}" style="font-size:11.5px;color:#2563eb;text-decoration:none">ترجم للعربي</a></div>` : ''}
     </div></div>`;
 }
 
@@ -246,8 +248,8 @@ async function supportOpen(userId, sessionId, whoName) {
   }
   function paintLang() {
     const b = m.foot.querySelector('#langBtn'); if (!b) return;
-    b.innerHTML = 'اللغة: <b>' + (targetLang === 'en' ? 'English' : 'عربي') + '</b>';
-    b.title = HAS_REPLY_LANG ? 'لغة الرد بتتبعت في reply_lang' : 'reply_lang مش متاح — الترجمة بتمشي على لغة آخر رسالة من العميل';
+    b.innerHTML = 'لغة العميل: <b>' + (targetLang === 'en' ? 'English' : 'عربي') + '</b>';
+    b.title = HAS_REPLY_LANG ? 'الرد بيتبعت للعميل باللغة دي — لو كتبت بلغة تانية السيرفر بيترجمه' : 'reply_lang مش متاح — الترجمة بتمشي على لغة آخر رسالة من العميل';
   }
 
   /* المحادثة بتفتح على آخر رسالة وتفضل ملتصقة بالأسفل */
@@ -275,14 +277,15 @@ async function supportOpen(userId, sessionId, whoName) {
     if (!targetLang) targetLang = custLang || 'ar';
     m.el.querySelector('.dock-head b').textContent = whoName || custName(userId);
     m.body.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-        <span id="langHint" class="pill" style="display:none"></span><div style="flex:1"></div>
-        <button class="btn sm" id="sClose">إنهاء المحادثة</button></div>
+        <span id="langHint" class="pill" style="display:none"></span><div style="flex:1"></div></div>
       <div id="msgBox">${msgs.length ? msgs.map(msgBubble).join('') : '<div class="empty">مفيش رسائل</div>'}</div>`;
     m.foot.innerHTML = `<div class="field"><textarea id="replyBody" placeholder="اكتب الرد…" style="min-height:64px"></textarea>
         <small id="langWarn" style="color:#b54708"></small></div>
-      <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
         <button class="btn primary" id="sendReply">إرسال</button>
-        <button class="btn" id="langBtn"></button><div style="flex:1"></div>
+        <button class="btn" id="langBtn"></button>
+        <button class="btn" id="sClose" style="color:#b42318;border-color:#fda29b">إنهاء المحادثة</button>
+        <div style="flex:1"></div>
         <span class="muted" style="font-size:11.5px">Ctrl+Enter</span></div>`;
     langHint(); paintLang();
     scrollBottom(); setTimeout(scrollBottom, 120); setTimeout(scrollBottom, 450);
@@ -314,6 +317,32 @@ async function supportOpen(userId, sessionId, whoName) {
     try { await rpc('support_mark_read', { p_user: userId }); refreshSupportBadge(); } catch (e) { }
   }
 
+  /* ترجمة رسالة للعربي: السيرفر بيترجم القصير منها بس لما نطلبها بالقوة (force) */
+  async function translateMsg(mid) {
+    if (mid == null) return;
+    try {
+      const tok = S.sess && S.sess.access_token;
+      await fetch(SB + '/functions/v1/sm-support-tr', {
+        method: 'POST',
+        headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message_id: String(mid), force: true })
+      });
+      const rows = await api('/rest/v1/support_messages?select=*&id=eq.' + encodeURIComponent(mid));
+      if (rows && rows[0]) window.__threadUpdate(rows[0]);
+    } catch (e) { }
+  }
+  m.body.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('.trask');
+    if (a) { e.preventDefault(); translateMsg(a.getAttribute('data-mid')); }
+  });
+  /* الترجمة بتتكتب بعد الإنشاء بـUPDATE، فبنستبدل الفقاعة لما توصل */
+  window.__threadUpdate = (rec) => {
+    if (!rec || rec.id == null) return;
+    if (rec.user_id && rec.user_id !== userId) return;
+    const el = m.body.querySelector('#m' + rec.id);
+    if (el) el.outerHTML = msgBubble(rec);
+  };
+
   /* رسالة جديدة والمحادثة مفتوحة: تتضاف على طول من غير ما تمسح اللي الموظف بيكتبه */
   window.__threadLive = (rec) => {
     if (!rec) return;
@@ -326,7 +355,14 @@ async function supportOpen(userId, sessionId, whoName) {
     mb.insertAdjacentHTML('beforeend', msgBubble(rec));
     scrollBottom();
     if (rec.sender !== 'admin') { const l = langOf(rec.body); if (l) { custLang = l; langHint(); typingHint(); } }
-    if (rec.sender === 'customer') { try { rpc('support_mark_read', { p_user: userId }); } catch (e) { } }
+    if (rec.sender === 'customer') {
+      try { rpc('support_mark_read', { p_user: userId }); } catch (e) { }
+      /* لو الرسالة وصلت من غير ترجمة (رسالة قصيرة) بنطلب الترجمة العربية على طول */
+      if (!rec.body_tr) setTimeout(() => {
+        const el = m.body.querySelector('#m' + rec.id);
+        if (el && !el.querySelector('.trline') && !el.querySelector('.borig')) translateMsg(rec.id);
+      }, 2500);
+    }
   };
   /* شبكة أمان: لو الريل تايم وقع أو رسالة ضاعت، بنسأل عن أي رسالة أحدث من آخر واحدة شوفناها */
   async function catchUp() {
@@ -338,7 +374,7 @@ async function supportOpen(userId, sessionId, whoName) {
     } catch (e) { }
   }
   const pollT = setInterval(catchUp, 15000);
-  m.el.addEventListener('remove', () => { clearInterval(pollT); window.__threadLive = null; });
+  m.el.addEventListener('remove', () => { clearInterval(pollT); window.__threadLive = null; window.__threadUpdate = null; });
   await draw();
 }
 
