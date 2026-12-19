@@ -227,3 +227,8 @@ td.num{font-variant-numeric:tabular-nums}
 .bulkbar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff7ed;border-bottom:1px solid #f3d9b5;flex-wrap:wrap}
 .bulkbar b{font-size:13px;color:#9a3412}
 .modal .mb{overflow-x:auto}
+
+/* الإعدادات المتقدمة في فورم المنتج */
+details.adv{margin:14px 0;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fbfcfd}
+details.adv>summary{cursor:pointer;font-weight:700;font-size:13px;color:#475467}
+details.adv[open]>summary{margin-bottom:4px;color:#101828}
