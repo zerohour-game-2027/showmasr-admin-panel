@@ -139,7 +139,7 @@ function msgBubble(x) {
   const fromLang = detected || (x.body_tr_lang === 'en' ? 'ar' : x.body_tr_lang === 'ar' ? 'en' : null);
   const fromLabel = fromLang === 'en' ? 'إنجليزي' : fromLang === 'ar' ? 'عربي' : 'لغة تانية';
   const shown = tr || orig;
-  const needTr = x.sender === 'customer' && !tr && (x.id != null);
+  const needTr = x.sender === 'customer' && !tr && (x.id != null) && detected !== 'ar';
   return `<div class="bubble" id="m${x.id != null ? esc(String(x.id)) : ''}" style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
     <div style="max-width:78%;background:${x.sender === 'admin' ? '#eef2f6' : '#fff4e8'};border:1px solid var(--line);border-radius:10px;padding:8px 11px">
       <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}${detected === 'en' ? ' · <span class="pill">EN</span>' : detected === 'ar' ? '' : ''}</div>
