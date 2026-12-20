@@ -83,9 +83,10 @@ async function orderOpen(id) {
        فبنقع على tier_price وبعدها نقسم line_total على الكمية بدل ما نعرض صفر غلط. */
     const unitOf = (it) => {
       if (it.unit_price != null && it.unit_price !== '') return Number(it.unit_price);
-      if (it.tier_price != null && it.tier_price !== '') return Number(it.tier_price);
+      /* طلبات الموقع بتحط إجمالي البند في tier_price، فسعر الوحدة = الإجمالي ÷ الكمية */
       const q = Number(it.qty) || 0, lt = Number(it.line_total);
-      if (q && isFinite(lt)) return lt / q;
+      if (q && lt != null && lt !== '' && isFinite(Number(lt))) return Number(lt) / q;
+      if (it.tier_price != null && it.tier_price !== '') return Number(it.tier_price);
       return null;
     };
     const itemsSum = items.reduce((s, it) => s + (Number(it.line_total) || 0), 0);

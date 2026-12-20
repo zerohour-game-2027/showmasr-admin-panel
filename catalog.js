@@ -331,7 +331,7 @@ async function productEditor(id, presetCat) {
     </div>
   </div>
 
-  <div class="sect"><h4>نوع الطلب والكميات</h4>
+  <div class="sect"><h4>نوع الطلب والكميات <span class="req">*</span></h4>
     <div class="seg" id="f_pmseg" style="margin-bottom:10px">
       <button type="button" data-pm="plain_and_print">سادة وطباعة</button>
       <button type="button" data-pm="plain_only">سادة بس</button>
@@ -463,7 +463,7 @@ async function productEditor(id, presetCat) {
     const h = $('#f_pmhint'); if (h) h.textContent = PM_HINT[pmodeVal] || 'اختار نوع الطلب: المنتج ده بيتباع سادة ولا مطبوع ولا الاتنين.';
   }
   if ($('#f_pmseg')) {
-    $('#f_pmseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pmodeVal = b.dataset.pm; paintPmode(); };
+    $('#f_pmseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pmodeVal = b.dataset.pm; $('#f_pmseg').classList.remove('req-miss'); paintPmode(); };
     paintPmode();
   }
 
@@ -478,6 +478,13 @@ async function productEditor(id, presetCat) {
   $('#pCancel').onclick = m.close;
   $('#pSave').onclick = async () => {
     const btn = $('#pSave'); btn.disabled = true;
+    /* نوع الطلب إلزامي — بنوقف قبل الداتابيز بدل ما نحفظ بنوع مش مقصود */
+    if (!pmodeVal) {
+      toast('اختار نوع الطلب: سادة ولا مطبوع', 'bad');
+      const seg = $('#f_pmseg');
+      if (seg) { seg.classList.add('req-miss'); try { seg.scrollIntoView({ block: 'center' }); } catch (e) {} }
+      btn.disabled = false; return;
+    }
     try {
       const body = {
         name: $('#f_name').value.trim(),
