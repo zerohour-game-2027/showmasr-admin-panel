@@ -145,7 +145,7 @@ function drawBulkBar(box, q, rows) {
 /* نفس تقسيم لوحة التطبيق: فولدر لكل قسم، والمنتجات جواه، و«+ منتج في <القسم>» تحت */
 async function drawFolders(box, q) {
   box.innerHTML = '<div class="empty">جاري التحميل…</div>';
-  const f = ['select=id,name,cat,group_id,active,hot,sort,base,min_qty,print_min,print_mode,qty_unit,images,product_materials(prices,active)'];
+  const f = ['select=id,name,cat,group_id,active,hot,sort,base,per,min_qty,print_min,print_mode,qty_unit,images,product_materials(prices,active)'];
   if (q) f.push('or=(name.ilike.*' + encodeURIComponent(q) + '*,id.ilike.*' + encodeURIComponent(q) + '*)');
   f.push('order=sort.asc,created_at.desc', 'limit=1000');
   let rows = [];

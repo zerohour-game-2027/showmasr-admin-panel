@@ -7,7 +7,7 @@ async function orderCreate() {
   let custs = [], prods = [], picked = null, lines = [];
   try {
     try { custs = await rpc('admin_list_customers') || []; } catch (e) { custs = []; }
-    prods = await api('/rest/v1/products?select=id,name,cat,qty_unit,min_qty,print_min,print_mode,step,base,images&active=eq.true&order=name.asc&limit=500') || [];
+    prods = await api('/rest/v1/products?select=id,name,cat,qty_unit,min_qty,print_min,print_mode,per,step,base,images&active=eq.true&order=name.asc&limit=500') || [];
   } catch (e) { showErr(m.body, e); return; }
 
   m.body.innerHTML = `
