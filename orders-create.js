@@ -51,20 +51,20 @@ async function orderCreate() {
     if ($('#op_hint')) $('#op_hint').textContent = (q || cat)
       ? (all.length + ' منتج مطابق' + (all.length > list.length ? ' — ظاهر أول ٢٠، ضيّق البحث' : ''))
       : ('ظاهر أول ٢٠ من ' + prods.length + ' منتج — اكتب في البحث أو اختار قسم');
-    $('#op_list').innerHTML = list.length ? list.map(p => `<button class="btn sm" data-p="${esc(p.id)}" style="margin:0 0 6px 6px">${esc(p.name)} · ${money(p.base)}${p.print_mode === 'print_only' ? ' · طباعة بس' : (p.print_mode === 'plain_and_print' ? ' · سادة أو مطبوع' : '')}</button>`).join('') : '<div class="muted">مفيش نتائج</div>';
+    $('#op_list').innerHTML = list.length ? list.map(p => `<button class="btn sm" data-p="${esc(p.id)}" style="margin:0 0 6px 6px">${esc(p.name)} · ${money(p.base)} ${esc(typeof priceUnitLabel === 'function' ? priceUnitLabel(p) : '')}${p.print_mode === 'print_only' ? ' · طباعة بس' : (p.print_mode === 'plain_and_print' ? ' · سادة أو مطبوع' : '')}</button>`).join('') : '<div class="muted">مفيش نتائج</div>';
     $('#op_list').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
       const p = prods.find(x => x.id === b.getAttribute('data-p'));
       const eff = p.print_mode === 'print_only' ? Math.max(Number(p.min_qty) || 0, Number(p.print_min) || 0) : (Number(p.min_qty) || 0);
-      lines.push({ product_id: p.id, product_name: p.name, qty: eff || 1, qty_unit: p.qty_unit || 'قطعة', size: null, material_id: null, material_name: null, unit_price: Number(p.base) || 0, line_total: 0 });
+      lines.push({ product_id: p.id, product_name: p.name, qty: eff || 1, qty_unit: p.qty_unit || 'قطعة', size: null, material_id: null, material_name: null, unit_price: Number(p.base) || 0, per: Number(p.per) || 1, line_total: 0 });
       recalc(); drawLines();
     });
   }
-  function recalc() { lines.forEach(l => l.line_total = Number((Number(l.qty || 0) * Number(l.unit_price || 0)).toFixed(2))); $('#oc_total').textContent = money(lines.reduce((s, l) => s + l.line_total, 0)) + ' ج.م'; }
+  function recalc() { lines.forEach(l => l.line_total = (typeof lineTotalOf === 'function') ? lineTotalOf(l.qty, l.unit_price, l.per) : Number((Number(l.qty || 0) * Number(l.unit_price || 0)).toFixed(2))); $('#oc_total').textContent = money(lines.reduce((s, l) => s + l.line_total, 0)) + ' ج.م'; }
   function drawLines() {
     $('#oc_lines').innerHTML = lines.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th></th></tr></thead><tbody>` +
       lines.map((l, i) => `<tr><td>${esc(l.product_name)}</td>
         <td><input data-q="${i}" type="number" step="any" value="${l.qty}" style="width:90px;padding:5px;border:1px solid var(--line);border-radius:6px"> <span class="muted">${esc(l.qty_unit)}</span></td>
-        <td><input data-u="${i}" type="number" step="any" value="${l.unit_price}" style="width:100px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
+        <td><input data-u="${i}" type="number" step="any" value="${l.unit_price}" style="width:100px;padding:5px;border:1px solid var(--line);border-radius:6px">${(Number(l.per) || 1) > 1 ? `<div class="muted" style="font-size:11px">لكل ${l.per} ${esc(l.qty_unit || '')}</div>` : ''}</td>
         <td class="num">${money(l.line_total)}</td>
         <td><button class="btn sm danger" data-x="${i}">حذف</button></td></tr>`).join('') + '</tbody></table>'
       : '<div class="muted">ضيف بنود من فوق</div>';

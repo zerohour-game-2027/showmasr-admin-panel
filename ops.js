@@ -72,7 +72,7 @@ async function orderOpen(id) {
     try {
       const pids = Array.from(new Set(items.map(x => x.product_id).filter(Boolean)));
       if (pids.length) {
-        const pr = await api('/rest/v1/products?select=id,print_mode,print_min,min_qty&id=in.(' + pids.map(encodeURIComponent).join(',') + ')');
+        const pr = await api('/rest/v1/products?select=id,print_mode,print_min,min_qty,per,unit,qty_unit&id=in.(' + pids.map(encodeURIComponent).join(',') + ')');
         (pr || []).forEach(x => { pmodes[x.id] = x; });
       }
     } catch (e) { pmodes = {}; }
@@ -106,7 +106,7 @@ async function orderOpen(id) {
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
         ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th></tr></thead><tbody>` +
           items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${(pmodes[it.product_id] && typeof pmPill === 'function') ? ' ' + pmPill(pmodes[it.product_id].print_mode) : ''}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
-            <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${unitOf(it) == null ? '—' : money(unitOf(it))}</td><td class="num">${money(it.line_total)}</td>
+            <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${unitOf(it) == null ? '—' : money(unitOf(it))}${(pmodes[it.product_id] && Number(pmodes[it.product_id].per) > 1) ? `<div class="muted" style="font-size:11px">لكل ${pmodes[it.product_id].per} ${esc(pmodes[it.product_id].qty_unit || '')}</div>` : ''}</td><td class="num">${money(it.line_total)}</td>
             <td class="num">${money(it.print_price)}</td><td class="num">${money(it.design_fee)}</td></tr>`).join('') + '</tbody></table>'
           : '<div class="empty">مفيش بنود</div>'}
       </div>

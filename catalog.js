@@ -19,6 +19,19 @@ function priceOf(p) {
   return v;
 }
 
+/* السعر لما يكون لكل كمية (per > 1): «290 ج.م / 100 كارت» مش «/ كارت» */
+function priceUnitLabel(p) {
+  const per = Number(p && p.per) || 1;
+  const u = (p && p.qty_unit) || '';
+  if (per > 1) return 'ج.م / ' + per + ' ' + (u || 'قطعة');
+  return 'ج.م / ' + (u || 'قطعة');
+}
+/* الإجمالي الحقيقي = (الكمية ÷ per) × السعر */
+function lineTotalOf(qty, price, per) {
+  const n = Number(per) || 1;
+  return Number(((Number(qty) || 0) / n * (Number(price) || 0)).toFixed(2));
+}
+
 /* نوع الطلب: print_only مفيهوش «سادة»، plain_only مفيهوش ذكر للطباعة،
    وحد الكمية في print_only = أكبر من (سادة، مطبوع) */
 const pmPill = (m) => m === 'print_only' ? '<span class="pill info">طباعة بس</span>'
@@ -171,7 +184,7 @@ async function drawFolders(box, q) {
           <td>${p.images && p.images[0] ? `<img class="thumb" src="${imgUrl(p.images[0])}" alt="">` : '<span class="thumb ph">—</span>'}</td>
           <td><b>${esc(p.name)}</b><div class="muted mono">${esc(p.id)}</div></td>
           <td>${esc(gname(p.group_id))}</td>
-          <td class="num">${money(priceOf(p))}</td>
+          <td class="num">${money(priceOf(p))}<div class="muted" style="font-size:11px">${esc(priceUnitLabel(p))}</div></td>
           <td class="num">${money(effMin(p))} ${esc(p.qty_unit || '')}</td>
           <td>${pmPill(p.print_mode)}</td>
           <td><button class="btn sm" data-tog="${esc(p.id)}" title="إظهار/إخفاء">${p.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</button></td>
