@@ -19,6 +19,17 @@ function priceOf(p) {
   return v;
 }
 
+/* نوع الطلب: print_only مفيهوش «سادة»، plain_only مفيهوش ذكر للطباعة،
+   وحد الكمية في print_only = أكبر من (سادة، مطبوع) */
+const pmPill = (m) => m === 'print_only' ? '<span class="pill info">طباعة بس</span>'
+  : m === 'plain_and_print' ? '<span class="pill">سادة + طباعة</span>'
+  : '<span class="pill">سادة</span>';
+function effMin(p) {
+  const plain = Number(p.min_qty) || 0, pr = Number(p.print_min) || 0;
+  if (p.print_mode === 'print_only') return Math.max(plain, pr);
+  return plain;
+}
+
 const PROD_FIXED_CATS = ['تغليف', 'طباعة', 'دعاية'];
 /* المنتج بيخزّن اسم القسم نفسه (زي تطبيق الإدارة بالظبط)، لو القيمة كود قسم بنحوّلها للاسم */
 const catLabel = (v) => { const t = String(v || '').trim(); if (!t) return ''; const c = (CATS.list || []).find(x => x.id === t || x.name === t); return c ? c.name : t; };
@@ -121,7 +132,7 @@ function drawBulkBar(box, q, rows) {
 /* نفس تقسيم لوحة التطبيق: فولدر لكل قسم، والمنتجات جواه، و«+ منتج في <القسم>» تحت */
 async function drawFolders(box, q) {
   box.innerHTML = '<div class="empty">جاري التحميل…</div>';
-  const f = ['select=id,name,cat,group_id,active,hot,sort,base,min_qty,qty_unit,images,product_materials(prices,active)'];
+  const f = ['select=id,name,cat,group_id,active,hot,sort,base,min_qty,print_min,print_mode,qty_unit,images,product_materials(prices,active)'];
   if (q) f.push('or=(name.ilike.*' + encodeURIComponent(q) + '*,id.ilike.*' + encodeURIComponent(q) + '*)');
   f.push('order=sort.asc,created_at.desc', 'limit=1000');
   let rows = [];
@@ -154,14 +165,15 @@ async function drawFolders(box, q) {
       <div class="fold-h"><span class="fold-i">${icoFolder()}</span>
         <span class="fold-m"><span class="fold-t">${esc(c)}</span><span class="fold-s">${list.length} منتج · ${on} ظاهر</span></span>
         <span class="fold-a">${open ? '▴' : '▾'}</span></div>
-      ${open ? `<div class="fold-b"><table><thead><tr><th style="width:34px"><input type="checkbox" class="pall" data-cat="${esc(c)}"></th><th></th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>أقل كمية</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
+      ${open ? `<div class="fold-b"><table><thead><tr><th style="width:34px"><input type="checkbox" class="pall" data-cat="${esc(c)}"></th><th></th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>أقل كمية</th><th>نوع الطلب</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
         part.map(p => `<tr>
           <td><input type="checkbox" class="psel" data-id="${esc(p.id)}" ${PSTATE.sel.has(p.id) ? 'checked' : ''}></td>
           <td>${p.images && p.images[0] ? `<img class="thumb" src="${imgUrl(p.images[0])}" alt="">` : '<span class="thumb ph">—</span>'}</td>
           <td><b>${esc(p.name)}</b><div class="muted mono">${esc(p.id)}</div></td>
           <td>${esc(gname(p.group_id))}</td>
           <td class="num">${money(priceOf(p))}</td>
-          <td class="num">${money(p.min_qty)} ${esc(p.qty_unit || '')}</td>
+          <td class="num">${money(effMin(p))} ${esc(p.qty_unit || '')}</td>
+          <td>${pmPill(p.print_mode)}</td>
           <td><button class="btn sm" data-tog="${esc(p.id)}" title="إظهار/إخفاء">${p.active ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</button></td>
           <td class="row-actions"><button class="btn sm" data-edit="${esc(p.id)}">تعديل</button><button class="btn sm" data-dup="${esc(p.id)}" title="نسخة من المنتج">نسخ</button></td></tr>`).join('') +
         '</tbody></table>' +
@@ -292,7 +304,6 @@ async function productEditor(id, presetCat) {
 
   <div class="sect"><h4>الكميات والسعر</h4>
     <div class="grid3">
-      <div class="field"><label>أقل كمية</label><input id="f_minqty" type="number" step="any" value="${p.min_qty == null ? 1 : p.min_qty}"></div>
       <div class="field"><label>خطوة الكمية</label><input id="f_step" type="number" step="any" value="${p.step == null ? 1 : p.step}"></div>
       <div class="field"><label>وحدة الكمية</label><input id="f_qtyunit" value="${esc(p.qty_unit || '')}" placeholder="علبة / متر / كيلو"></div>
       <div class="field"><label>السعر الأساسي</label><input id="f_base" type="number" step="any" value="${p.base == null ? 0 : p.base}"></div>
@@ -307,6 +318,19 @@ async function productEditor(id, presetCat) {
     </div>
   </div>
 
+  <div class="sect"><h4>نوع الطلب والكميات</h4>
+    <div class="seg" id="f_pmseg" style="margin-bottom:10px">
+      <button type="button" data-pm="plain_and_print">سادة وطباعة</button>
+      <button type="button" data-pm="plain_only">سادة بس</button>
+      <button type="button" data-pm="print_only">طباعة بس</button>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>أقل كمية سادة</label><input id="f_minqty" type="number" step="any" value="${p.min_qty == null ? 1 : p.min_qty}"><small>أقل كمية للطلب السادة</small></div>
+      <div class="field"><label>أقل كمية مطبوع</label><input id="f_printmin" type="number" step="any" value="${p.print_min == null ? '' : p.print_min}"><small>أقل كمية للطلب المطبوع</small></div>
+    </div>
+    <div class="muted" id="f_pmhint" style="font-size:12px;margin-top:8px"></div>
+  </div>
+
   <div class="sect"><h4>الطباعة والتصميم</h4>
     <div class="grid3">
       <div class="field"><label>نص المادة</label><input id="f_matlabel" value="${esc(p.material_label || '')}"></div>
@@ -315,7 +339,6 @@ async function productEditor(id, presetCat) {
       <div class="field"><label>تصميم إضافي</label><input id="f_feeextra" type="number" step="any" value="${p.design_extra_price == null ? 0 : p.design_extra_price}"></div>
     </div>
     <div style="display:flex;gap:20px;margin-top:10px;flex-wrap:wrap">
-      <label class="chk"><input type="checkbox" id="f_printen" ${p.print_enabled ? 'checked' : ''}> طباعة مفعّلة</label>
       <label class="chk"><input type="checkbox" id="f_printreq" ${p.print_required ? 'checked' : ''}> الطباعة إلزامية</label>
       <label class="chk"><input type="checkbox" id="f_overlapen" ${p.overlap_enabled ? 'checked' : ''}> تداخل مفعّل</label>
     </div>
@@ -327,7 +350,6 @@ async function productEditor(id, presetCat) {
       <div class="field"><label>نوع الوحدة (unit_kind)</label><input id="f_unitkind" value="${esc(p.unit_kind || '')}" dir="ltr"></div>
       <div class="field"><label>لكل (per)</label><input id="f_per" type="number" step="any" value="${p.per == null ? 1 : p.per}"></div>
       <div class="field"><label>وحدة السعر (price_unit)</label><input id="f_priceunit" value="${esc(p.price_unit || '')}" dir="ltr"></div>
-      <div class="field"><label>حد الطباعة (print_min)</label><input id="f_printmin" type="number" value="${p.print_min == null ? '' : p.print_min}"></div>
       <div class="field"><label>أقصى عدد تصميمات</label><input id="f_designsmax" type="number" value="${p.designs_max == null ? '' : p.designs_max}"></div>
       <div class="field"><label>تداخل الطباعة (overlap_min)</label><input id="f_overlapmin" type="number" step="any" value="${p.overlap_min == null ? '' : p.overlap_min}"></div>
     </div>
@@ -410,6 +432,23 @@ async function productEditor(id, presetCat) {
   drawMats();
   $('#matAdd').onclick = () => { mats.push({ product_id: p.id || null, name: '', prices: {}, min_qty: null, qty_step: null, active: true, sort: mats.length + 1 }); drawMats(); };
 
+  /* نوع الطلب: print_mode — سادة وطباعة / سادة بس / طباعة بس */
+  let pmodeVal = p.print_mode || '';
+  const PM_HINT = {
+    plain_and_print: 'العميل يختار سادة أو مطبوع، والحد الأدنى بيتطبق على اللي يختاره.',
+    plain_only: 'مفيش طباعة على المنتج — العميل بيطلب سادة بس، وحد الكمية = أقل كمية سادة.',
+    print_only: 'العميل بيطلب مطبوع بس — مفيش خيار «سادة»، وحد الكمية = أكبر من (سادة، مطبوع).'
+  };
+  function paintPmode() {
+    const seg = $('#f_pmseg'); if (!seg) return;
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pm === pmodeVal));
+    const h = $('#f_pmhint'); if (h) h.textContent = PM_HINT[pmodeVal] || 'اختار نوع الطلب: المنتج ده بيتباع سادة ولا مطبوع ولا الاتنين.';
+  }
+  if ($('#f_pmseg')) {
+    $('#f_pmseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pmodeVal = b.dataset.pm; paintPmode(); };
+    paintPmode();
+  }
+
   /* save */
   const numOrNull = (v) => v === '' ? null : Number(v);
   const jsonOr = (sel, dflt, label) => {
@@ -449,6 +488,7 @@ async function productEditor(id, presetCat) {
         qty_discounts: jsonOr('#f_qdisc', {}, 'خصومات الكمية'),
         material_label: $('#f_matlabel').value.trim() || null,
         print_min: numOrNull($('#f_printmin').value),
+        print_mode: pmodeVal || null,
         designs_max: numOrNull($('#f_designsmax').value),
         design_fee_logo: numOrNull($('#f_feelogo').value) || 0,
         design_fee_layout: numOrNull($('#f_feelayout').value) || 0,
@@ -456,7 +496,7 @@ async function productEditor(id, presetCat) {
         overlap_min: numOrNull($('#f_overlapmin').value),
         print_grid: jsonOr('#f_pgrid', {}, 'شبكة الطباعة'),
         print_overlap_grid: jsonOr('#f_pogrid', {}, 'شبكة التداخل'),
-        print_enabled: $('#f_printen').checked,
+        /* print_enabled مابيتكتبش إلا لما نوع الطلب يتغيّر — عشان أي حفظ عادي ما يمسحهوش */
         print_required: $('#f_printreq').checked,
         overlap_enabled: $('#f_overlapen').checked,
         images: imgs,
@@ -464,6 +504,7 @@ async function productEditor(id, presetCat) {
         video_caption: $('#f_ytcap').value.trim() || null
       };
       if (!body.name) throw new Error('اسم المنتج مطلوب');
+      if (pmodeVal && pmodeVal !== (p.print_mode || '')) body.print_enabled = (pmodeVal !== 'plain_only');
       /* required columns: never send null where the table says NOT NULL */
       const REQ_NUM = { designs_max: 1, min_qty: 1, step: 1, per: 1, base: 0, sort: 0, design_fee_logo: 0, design_fee_layout: 0, design_extra_price: 0 };
       const REQ_TXT = { icon: 'box', pricing_mode: 'legacy', qty_unit: 'قطعة', unit: 'ج.م / قطعة', unit_kind: 'piece', price_unit: 'piece', description: '' };

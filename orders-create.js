@@ -7,7 +7,7 @@ async function orderCreate() {
   let custs = [], prods = [], picked = null, lines = [];
   try {
     try { custs = await rpc('admin_list_customers') || []; } catch (e) { custs = []; }
-    prods = await api('/rest/v1/products?select=id,name,cat,qty_unit,min_qty,step,base,images&active=eq.true&order=name.asc&limit=500') || [];
+    prods = await api('/rest/v1/products?select=id,name,cat,qty_unit,min_qty,print_min,print_mode,step,base,images&active=eq.true&order=name.asc&limit=500') || [];
   } catch (e) { showErr(m.body, e); return; }
 
   m.body.innerHTML = `
@@ -51,10 +51,11 @@ async function orderCreate() {
     if ($('#op_hint')) $('#op_hint').textContent = (q || cat)
       ? (all.length + ' منتج مطابق' + (all.length > list.length ? ' — ظاهر أول ٢٠، ضيّق البحث' : ''))
       : ('ظاهر أول ٢٠ من ' + prods.length + ' منتج — اكتب في البحث أو اختار قسم');
-    $('#op_list').innerHTML = list.length ? list.map(p => `<button class="btn sm" data-p="${esc(p.id)}" style="margin:0 0 6px 6px">${esc(p.name)} · ${money(p.base)}</button>`).join('') : '<div class="muted">مفيش نتائج</div>';
+    $('#op_list').innerHTML = list.length ? list.map(p => `<button class="btn sm" data-p="${esc(p.id)}" style="margin:0 0 6px 6px">${esc(p.name)} · ${money(p.base)}${p.print_mode === 'print_only' ? ' · طباعة بس' : (p.print_mode === 'plain_and_print' ? ' · سادة أو مطبوع' : '')}</button>`).join('') : '<div class="muted">مفيش نتائج</div>';
     $('#op_list').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
       const p = prods.find(x => x.id === b.getAttribute('data-p'));
-      lines.push({ product_id: p.id, product_name: p.name, qty: Number(p.min_qty) || 1, qty_unit: p.qty_unit || 'قطعة', size: null, material_id: null, material_name: null, unit_price: Number(p.base) || 0, line_total: 0 });
+      const eff = p.print_mode === 'print_only' ? Math.max(Number(p.min_qty) || 0, Number(p.print_min) || 0) : (Number(p.min_qty) || 0);
+      lines.push({ product_id: p.id, product_name: p.name, qty: eff || 1, qty_unit: p.qty_unit || 'قطعة', size: null, material_id: null, material_name: null, unit_price: Number(p.base) || 0, line_total: 0 });
       recalc(); drawLines();
     });
   }
