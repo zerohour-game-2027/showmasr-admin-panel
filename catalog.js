@@ -407,14 +407,19 @@ async function productEditor(id, presetCat) {
   $('#imgAdd').onclick = () => { const v = $('#imgNew').value.trim(); if (v) { imgs.push(v); $('#imgNew').value = ''; drawImgs(); } };
   $('#imgUpBtn').onclick = async () => {
     const f = $('#imgUpload').files[0]; if (!f) { toast('اختار صورة الأول'); return; }
-    const name = (p.id || 'new') + '-' + Date.now() + '.' + (f.name.split('.').pop() || 'jpg');
+    const name = (p.id || 'new') + '-' + Date.now() + '.jpg';
     try {
-      const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(name), {
-        method: 'POST',
-        headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'image/jpeg', 'x-upsert': 'true' },
-        body: f
-      });
-      if (!r.ok) throw new Error((await r.text()).slice(0, 160));
+      const up = async (objName, blob) => {
+        const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(objName), {
+          method: 'POST',
+          headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
+          body: blob
+        });
+        if (!r.ok) throw new Error((await r.text()).slice(0, 160));
+      };
+      const out = await smProcess(f, 1200, 0.72);
+      await up(name, out.marked);
+      up('originals/products/' + name, out.clean).catch(() => {});
       imgs.push(name); drawImgs(); toast('اترفعت — متنساش تحفظ', 'ok');
     } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
   };

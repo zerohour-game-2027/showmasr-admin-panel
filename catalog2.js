@@ -149,9 +149,12 @@ VIEWS.ads = {
       </div>`;
       const upload = async (fileEl, targetEl, tag) => {
         const f = $(fileEl).files[0]; if (!f) { toast('اختار ملف الأول'); return; }
-        const nm = tag + '-' + Date.now() + '.' + (f.name.split('.').pop() || 'png');
+        const isImg = /^image\//.test(f.type || '') || /\.(jpe?g|png|webp)$/i.test(f.name || '');
+        const nm = tag + '-' + Date.now() + '.' + (isImg ? 'jpg' : (f.name.split('.').pop() || 'png'));
         try {
-          const r = await fetch(UPLOAD_BASE + 'ads/' + encodeURIComponent(nm), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' }, body: f });
+          /* 1.11.97: صور الإعلانات بتاخد علامة شومصر — الفيديو زي ما هو */
+          const body = isImg ? (await smProcess(f, 1600, 0.82)).marked : f;
+          const r = await fetch(UPLOAD_BASE + 'ads/' + encodeURIComponent(nm), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': isImg ? 'image/jpeg' : (f.type || 'application/octet-stream'), 'x-upsert': 'true' }, body: body });
           if (!r.ok) throw new Error((await r.text()).slice(0, 140));
           $(targetEl).value = nm;
           if (/^video/i.test(f.type)) $('#a_kind').value = 'video';
