@@ -269,13 +269,14 @@ function icoFolder() {
 }
 
 /* ---------- product editor ---------- */
-async function productEditor(id, presetCat) {
+async function productEditor(id, presetCat, presetParent) {
   await loadTaxonomy();
   const m = modal({ title: id ? 'تعديل منتج' : 'منتج جديد', wide: true, footer: false });
   m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
   let p = { active: true, hot: false, pricing_mode: 'legacy', sort: 0, min_qty: 1, step: 1, base: 0, images: [], opt1: [], opt2: [], tiers: [], qty_discounts: {}, print_grid: {}, print_overlap_grid: {} };
   /* «+ منتج في <قسم>» بيفتح الفورم على نفس القسم زي لوحة التطبيق */
   if (!id && presetCat) p.cat = presetCat;
+  if (!id && presetParent) p.parent_id = presetParent;
   let mats = [], allProds = [];
   try { allProds = await api('/rest/v1/products?select=id,name&order=name.asc&limit=1000') || []; } catch (e) { allProds = []; }
   if (id) {
@@ -284,6 +285,9 @@ async function productEditor(id, presetCat) {
     p = row;
     try { mats = await api('/rest/v1/product_materials?select=*&product_id=eq.' + encodeURIComponent(id) + '&order=sort.asc'); } catch (e) { mats = []; }
   }
+  /* المنتجات المرفقة: منتجات parent_id بتاعها = المنتج ده */
+  let kids = [];
+  if (id) { try { kids = await api('/rest/v1/products?select=id,name,base,min_qty,step,images,active,print_min,sort&parent_id=eq.' + encodeURIComponent(id) + '&order=sort.asc') || []; } catch (e) { kids = []; } }
   const catVals = [];
   CATS.list.forEach(c => { const n = c.name || c.id; if (catVals.indexOf(n) < 0) catVals.push(n); });
   /* أنظمة التسعير المعروفة + أي قيمة محفوظة مش معروفة بتتضاف زي ما هي عشان الحفظ ما يغيّرهاش */
@@ -408,6 +412,11 @@ async function productEditor(id, presetCat) {
   </div>
 
   <div class="sect" style="display:flex;gap:10px">
+  ${id ? `<div class="sect"><h4>المنتج المرفق (${kids.length})</h4>
+    <p class="muted" style="margin:0 0 10px;font-size:12.5px">كل واحد فيهم بيظهر للعميل كاختيار تحت المنتج الأساسي: صوره وسعره وحدّه الأدنى لوحده. تعدّلهم من هنا على طول.</p>
+    <div id="kidsList"></div>
+    <button class="btn" type="button" id="kidAdd" style="margin-top:10px">+ إضافة منتج مرفق</button>
+  </div>` : ''}
     <button class="btn primary" id="pSave">حفظ المنتج</button>
     <button class="btn" id="pCancel">إلغاء</button>
     ${id ? '<div class="sp" style="flex:1"></div><button class="btn danger" id="pDel">حذف المنتج</button>' : ''}
@@ -535,6 +544,28 @@ async function productEditor(id, presetCat) {
   };
   const csv = (v) => v.split(/[،,]/).map(s => s.trim()).filter(Boolean);
   $('#pCancel').onclick = m.close;
+  /* --- المنتجات المرفقة: عرض وتعديل من نفس الشاشة --- */
+  (function(){
+    const box = $('#kidsList'); if (!box) return;
+    if (!kids.length) { box.innerHTML = '<div class="empty" style="padding:10px">مفيش منتج مرفق على المنتج ده.</div>'; }
+    else box.innerHTML = kids.map(k => {
+      const img = (k.images && k.images[0]) ? imgUrl(k.images[0]) : '';
+      return `<div class="row" style="display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px">
+        <div style="width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--line);flex:none">${img ? `<img src="${esc(img)}" style="width:100%;height:100%;object-fit:cover">` : ''}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:800">${esc(k.name || k.id)} ${k.active === false ? '<span class="muted">(مخفي)</span>' : ''}</div>
+          <div class="muted" style="font-size:12.5px">${esc(k.id)} · ${money(k.base)} ج.م · أقل كمية ${k.min_qty == null ? '—' : k.min_qty}${k.print_min ? ' · طباعة من ' + k.print_min : ''}</div>
+        </div>
+        <button class="btn" type="button" data-kid="${esc(k.id)}">تعديل</button>
+      </div>`;
+    }).join('');
+    box.addEventListener('click', function(e){
+      const b = e.target.closest ? e.target.closest('[data-kid]') : null; if (!b) return;
+      const kid = b.getAttribute('data-kid'); m.close(); productEditor(kid);
+    });
+    const add = $('#kidAdd');
+    if (add) add.onclick = function(){ m.close(); productEditor(null, p.cat, id); };
+  })();
   $('#pSave').onclick = async () => {
     const btn = $('#pSave'); btn.disabled = true;
     /* نوع الطلب إلزامي — بنوقف قبل الداتابيز بدل ما نحفظ بنوع مش مقصود */
