@@ -105,11 +105,17 @@ async function orderOpen(id) {
       </div>
       ${contactBlock}
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
-        ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th></tr></thead><tbody>` +
+        ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th><th>تعديل</th></tr></thead><tbody>` +
           items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${(pmodes[it.product_id] && typeof pmPill === 'function') ? ' ' + pmPill(pmodes[it.product_id].print_mode) : ''}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
             <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${unitOf(it) == null ? '—' : money(unitOf(it))}${(pmodes[it.product_id] && Number(pmodes[it.product_id].per) > 1) ? `<div class="muted" style="font-size:11px">لكل ${pmodes[it.product_id].per} ${esc(pmodes[it.product_id].qty_unit || '')}</div>` : ''}</td><td class="num">${money(it.line_total)}</td>
-            <td class="num">${money(it.print_price)}</td><td class="num">${money(it.design_fee)}</td></tr>`).join('') + '</tbody></table>'
+            <td class="num">${money(it.print_price)}</td><td class="num">${money(it.design_fee)}</td>
+            <td class="row-actions" style="white-space:nowrap"><input type="number" step="any" value="${it.qty}" data-qq="${esc(it.id)}" style="width:74px;padding:4px 6px;border:1px solid var(--line);border-radius:6px"><button class="btn sm" data-qs="${esc(it.id)}">حفظ</button><button class="btn sm" data-qd="${esc(it.id)}">حذف</button></td></tr>`).join('') + '</tbody></table>'
           : '<div class="empty">مفيش بنود</div>'}
+        <div style="padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line)">
+          <select id="addProd" style="min-width:240px"><option value="">اختار منتج تضيفه…</option></select>
+          <input id="addQty" type="number" step="any" placeholder="الكمية" style="width:110px;padding:7px 9px;border:1px solid var(--line);border-radius:8px">
+          <button class="btn sm primary" id="addItem">أضف للطلب</button>
+        </div>
       </div>
       <div class="grid3" style="margin-bottom:14px">
         <div class="card"><div class="k">البنود</div><div class="v">${money(subtotalShown)}</div></div>
@@ -165,6 +171,52 @@ async function orderOpen(id) {
         await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=minimal' });
         $('#curStatus').innerHTML = stPill(s); toast('اتحدثت الحالة', 'ok');
         if (s !== o.status) { await audit('order_status', (STATUS[o.status] || o.status || '—') + ' ← ' + (STATUS[s] || s)); o.status = s; }
+      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    };
+    async function reopen() { m.close(); orderOpen(id); }
+    const refreshOrderTotals = async () => {
+      try {
+        const its = await api('/rest/v1/order_items?select=line_total,print_price,design_fee&order_id=eq.' + encodeURIComponent(id)) || [];
+        const sum = its.reduce((a, x) => a + (Number(x.line_total) || 0), 0);
+        const pt = its.reduce((a, x) => a + (Number(x.print_price) || 0), 0);
+        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { subtotal: sum, item_count: its.length, print_total: pt }, prefer: 'return=minimal' });
+      } catch (e) { toast('الفاتورة مش اتحدّثت — راجع الإجمالي', 'bad'); }
+    };
+    m.body.querySelectorAll('[data-qs]').forEach(b => b.onclick = async () => {
+      const itId = b.getAttribute('data-qs');
+      const inp = m.body.querySelector('[data-qq="' + itId + '"]');
+      const qty = Number(inp && inp.value);
+      if (!qty || qty <= 0) { toast('اكتب كمية صح', 'bad'); return; }
+      try {
+        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { qty }, prefer: 'return=minimal' });
+        await refreshOrderTotals(); await audit('order_item_qty', itId + ' → ' + qty);
+        toast('اتعدلت الكمية', 'ok'); await reopen();
+      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    });
+    m.body.querySelectorAll('[data-qd]').forEach(b => b.onclick = async () => {
+      const itId = b.getAttribute('data-qd');
+      if (!confirm('أحذف البند من الطلب؟')) return;
+      try {
+        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'DELETE', prefer: 'return=minimal' });
+        await refreshOrderTotals(); await audit('order_item_del', itId);
+        toast('اتحذف البند', 'ok'); await reopen();
+      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    });
+    (async () => {
+      try {
+        const ps = await api('/rest/v1/products?select=id,name&parent_id=is.null&order=sort.asc&limit=300') || [];
+        const sel = $('#addProd');
+        if (sel) sel.innerHTML = '<option value="">اختار منتج تضيفه…</option>' + ps.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name || x.id) + '</option>').join('');
+      } catch (e) { }
+    })();
+    $('#addItem').onclick = async () => {
+      const pid = $('#addProd').value; const qty = Number($('#addQty').value);
+      if (!pid) { toast('اختار منتج', 'bad'); return; }
+      if (!qty || qty <= 0) { toast('اكتب كمية صح', 'bad'); return; }
+      try {
+        await api('/rest/v1/order_items', { method: 'POST', body: { order_id: id, product_id: pid, qty }, prefer: 'return=minimal' });
+        await refreshOrderTotals(); await audit('order_item_add', pid + ' × ' + qty);
+        toast('اتضاف البند', 'ok'); await reopen();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
     };
     async function loadPaid() {
