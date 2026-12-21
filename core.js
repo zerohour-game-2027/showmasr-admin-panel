@@ -154,7 +154,6 @@ const NAV = [
   { id: 'products', label: 'المنتجات', svg: ICON.products, perm: 'products_edit' },
   { id: 'printopts', label: 'أنواع الطباعة', svg: ICON.products, perm: 'products_edit' },
   { id: 'errors', label: 'أخطاء العملاء', svg: ICON.more, perm: 'customers_view' },
-  { id: 'errorsapp', label: 'أخطاء التطبيق', svg: ICON.more, perm: 'customers_view' },
   { id: 'more', label: 'الإدارة', svg: ICON.more, perm: null }
 ];
 function renderNav() {
