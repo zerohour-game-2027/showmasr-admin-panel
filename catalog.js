@@ -453,21 +453,43 @@ async function productEditor(id, presetCat, presetParent) {
 
   /* materials */
   function drawMats() {
-    $('#matList').innerHTML = mats.length ? `<table><thead><tr><th>الاسم</th><th>أسعار (JSON)</th><th>أقل كمية</th><th>خطوة</th><th>طباعة</th><th>مفعّل</th><th></th></tr></thead><tbody>` +
+    $('#matList').innerHTML = mats.length ? `<table><thead><tr><th>الاسم</th><th>أسعار (JSON)</th><th>صور الخامة</th><th>أقل كمية</th><th>خطوة</th><th>طباعة</th><th>مفعّل</th><th></th></tr></thead><tbody>` +
       mats.map((mm, i) => `<tr>
         <td><input data-mi="${i}" data-k="name" value="${esc(mm.name || '')}" style="width:120px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
         <td><input data-mi="${i}" data-k="prices" class="mono" value="${esc(jv(mm.prices))}" style="width:230px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
+        <td style="min-width:150px"><input data-mi="${i}" data-k="images" value="${esc((mm.images || []).join('، '))}" placeholder="أسماء الصور مفصولة بفاصلة" style="width:130px;padding:5px;border:1px solid var(--line);border-radius:6px"><button class="btn sm" type="button" data-mup="${i}" title="ارفع صورة للخامة دي">↑</button></td>
         <td><input data-mi="${i}" data-k="min_qty" type="number" step="any" value="${mm.min_qty == null ? '' : mm.min_qty}" style="width:80px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
         <td><input data-mi="${i}" data-k="qty_step" type="number" step="any" value="${mm.qty_step == null ? '' : mm.qty_step}" style="width:70px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
         <td><input data-mi="${i}" data-k="print_price" type="number" step="any" value="${mm.print_price == null ? '' : mm.print_price}" style="width:80px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
         <td><input type="checkbox" data-mi="${i}" data-k="active" ${mm.active === false ? '' : 'checked'}></td>
         <td><button class="btn sm danger" data-mdel="${i}">حذف</button></td></tr>`).join('') + '</tbody></table>'
       : '<div class="muted" style="margin-bottom:8px">مفيش مواد</div>';
+    /* رفع صورة لخامة معيّنة على نفس bucket المنتجات */
+    $('#matList').querySelectorAll('[data-mup]').forEach(b => b.onclick = () => {
+      const idx = +b.getAttribute('data-mup');
+      const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*';
+      fi.onchange = async () => {
+        const f = fi.files && fi.files[0]; if (!f) return;
+        const name = (id || 'new') + '-m' + idx + '-' + Date.now().toString(36) + '.jpg';
+        try {
+          const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(name), {
+            method: 'POST',
+            headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
+            body: (await smProcess(f, 1200, 0.72)).marked
+          });
+          if (!r.ok) throw new Error((await r.text()).slice(0, 140));
+          mats[idx].images = (mats[idx].images || []).concat([name]);
+          drawMats(); toast('الصورة اترفعت للخامة — متنساش تحفظ', 'ok');
+        } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
+      };
+      fi.click();
+    });
     $('#matList').querySelectorAll('[data-mi]').forEach(inp => {
       inp.onchange = () => {
         const i = +inp.getAttribute('data-mi'), k = inp.getAttribute('data-k');
         let v = inp.type === 'checkbox' ? inp.checked : inp.value;
         if (['min_qty', 'qty_step', 'print_price'].indexOf(k) >= 0) v = v === '' ? null : Number(v);
+        if (k === 'images') v = String(v || '').split(/[،,\n]/).map(x => x.trim()).filter(Boolean);
         if (k === 'prices') { try { v = JSON.parse(v || '{}'); } catch (e) { toast('أسعار المادة لازم تكون JSON صحيح', 'bad'); return; } }
         mats[i][k] = v;
       };
