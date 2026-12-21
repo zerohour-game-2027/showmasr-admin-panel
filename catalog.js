@@ -145,7 +145,7 @@ function drawBulkBar(box, q, rows) {
 /* نفس تقسيم لوحة التطبيق: فولدر لكل قسم، والمنتجات جواه، و«+ منتج في <القسم>» تحت */
 async function drawFolders(box, q) {
   box.innerHTML = '<div class="empty">جاري التحميل…</div>';
-  const f = ['select=id,name,cat,group_id,active,hot,sort,base,per,min_qty,print_min,print_mode,qty_unit,images,product_materials(prices,active)'];
+  const f = ['select=id,name,cat,group_id,active,hot,sort,base,per,min_qty,print_min,print_mode,print_note,print_kind,print_faces_max,qty_unit,images,product_materials(prices,active)'];
   if (q) f.push('or=(name.ilike.*' + encodeURIComponent(q) + '*,id.ilike.*' + encodeURIComponent(q) + '*)');
   f.push('order=sort.asc,created_at.desc', 'limit=1000');
   let rows = [];
@@ -342,6 +342,24 @@ async function productEditor(id, presetCat) {
       <div class="field"><label>أقل كمية مطبوع</label><input id="f_printmin" type="number" step="any" value="${p.print_min == null ? '' : p.print_min}"><small>أقل كمية للطلب المطبوع</small></div>
     </div>
     <div class="muted" id="f_pmhint" style="font-size:12px;margin-top:8px"></div>
+    <div class="grid3" style="margin-top:10px">
+      <div class="field" style="grid-column:span 3"><label>أنواع الطباعة المتاحة للعميل</label>
+        <div id="f_printopts" class="chips" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        <small>اختار واحدة أو أكتر من قايمة الطباعة. لو أكتر من واحدة العميل بيختار، ولو واحدة بس بتظهر كسطر ثابت.</small></div>
+      <div class="field" style="grid-column:span 2"><label>وصف الطباعة للعميل (بيتولد من القايمة)</label>
+        <input id="f_printnote" value="${esc(p.print_note || '')}" readonly style="background:#f6f7f9"></div>
+      <div class="field"><label>أقصى عدد أوجه</label>
+        <select id="f_printfaces">
+          <option value="1"${Number(p.print_faces_max || 1) === 1 ? ' selected' : ''}>وجه واحد</option>
+          <option value="2"${Number(p.print_faces_max || 1) === 2 ? ' selected' : ''}>وجه أو وجهين</option>
+        </select></div>
+      <div class="field"><label>خانة اسم اللون</label>
+        <select id="f_printnames">
+          <option value="auto"${p.print_color_names == null ? ' selected' : ''}>أوتوماتيك حسب نوع الطباعة</option>
+          <option value="yes"${p.print_color_names === true ? ' selected' : ''}>تظهر وإجبارية</option>
+          <option value="no"${p.print_color_names === false ? ' selected' : ''}>متظهرش</option>
+        </select></div>
+    </div>
   </div>
 
   <div class="sect"><h4>الطباعة والتصميم</h4>
@@ -464,6 +482,29 @@ async function productEditor(id, presetCat) {
   }
   if ($('#f_pmseg')) {
     $('#f_pmseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pmodeVal = b.dataset.pm; $('#f_pmseg').classList.remove('req-miss'); paintPmode(); };
+
+    /* قايمة الطباعة: اختيار متعدد من print_options */
+    window.__pickedPrintOpts = Array.isArray(p.print_option_ids) ? p.print_option_ids.slice() : [];
+    (async () => {
+      const box = $('#f_printopts'); if (!box) return;
+      let opts = [];
+      try { opts = await api('/rest/v1/print_options?select=id,name,note,sort,active&active=eq.true&order=sort.asc') || []; } catch (e) { opts = []; }
+      if (!opts.length) { box.innerHTML = '<span class="muted">مفيش أنواع طباعة في القايمة — ضيفها من «الإدارة ← أنواع الطباعة».</span>'; return; }
+      const paint = () => {
+        box.innerHTML = opts.map(o => `<button type="button" class="btn sm${window.__pickedPrintOpts.includes(o.id) ? ' primary' : ''}" data-po="${esc(o.id)}" title="${esc(o.note || '')}">${esc(o.name)}</button>`).join('');
+        box.querySelectorAll('[data-po]').forEach(b => b.onclick = () => {
+          const id = b.getAttribute('data-po');
+          const i = window.__pickedPrintOpts.indexOf(id);
+          if (i >= 0) window.__pickedPrintOpts.splice(i, 1); else window.__pickedPrintOpts.push(id);
+          const chosen = opts.filter(o => window.__pickedPrintOpts.includes(o.id));
+          const note = $('#f_printnote'); if (note) note.value = chosen.map(o => o.name).join(' · ');
+          paint();
+        });
+      };
+      paint();
+      const chosen = opts.filter(o => window.__pickedPrintOpts.includes(o.id));
+      const note = $('#f_printnote'); if (note && !note.value) note.value = chosen.map(o => o.name).join(' · ');
+    })();
     paintPmode();
   }
 
@@ -514,6 +555,9 @@ async function productEditor(id, presetCat) {
         material_label: $('#f_matlabel').value.trim() || null,
         print_min: numOrNull($('#f_printmin').value),
         print_mode: pmodeVal || null,
+        print_option_ids: window.__pickedPrintOpts || [],
+        print_faces_max: Number($('#f_printfaces').value || 1),
+        print_color_names: $('#f_printnames').value === 'auto' ? null : ($('#f_printnames').value === 'yes'),
         designs_max: numOrNull($('#f_designsmax').value),
         design_fee_logo: numOrNull($('#f_feelogo').value) || 0,
         design_fee_layout: numOrNull($('#f_feelayout').value) || 0,
