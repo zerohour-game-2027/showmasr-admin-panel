@@ -479,6 +479,20 @@ async function productEditor(id, presetCat) {
     const seg = $('#f_pmseg'); if (!seg) return;
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pm === pmodeVal));
     const h = $('#f_pmhint'); if (h) h.textContent = PM_HINT[pmodeVal] || 'اختار نوع الطلب: المنتج ده بيتباع سادة ولا مطبوع ولا الاتنين.';
+    /* «سادة بس» = مفيش طباعة: نقفل أنواع الطباعة وأوجهها وخانة اسم اللون ونتفضيهم */
+    const lock = pmodeVal === 'plain_only';
+    const box = $('#f_printopts');
+    if (box) {
+      box.style.opacity = lock ? '.45' : '1';
+      box.querySelectorAll('button').forEach(b => { b.disabled = lock; });
+      if (lock && window.__pickedPrintOpts && window.__pickedPrintOpts.length) {
+        window.__pickedPrintOpts.length = 0;
+        const note = $('#f_printnote'); if (note) note.value = '';
+        if (box.__paint) box.__paint();
+      }
+    }
+    ['#f_printfaces', '#f_printnames'].forEach(sel => { const el = $(sel); if (el) el.disabled = lock; });
+    if (lock) { const nm = $('#f_printnames'); if (nm) nm.value = 'no'; }
   }
   if ($('#f_pmseg')) {
     $('#f_pmseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pmodeVal = b.dataset.pm; $('#f_pmseg').classList.remove('req-miss'); paintPmode(); };
@@ -493,6 +507,7 @@ async function productEditor(id, presetCat) {
       const paint = () => {
         box.innerHTML = opts.map(o => `<button type="button" class="btn sm${window.__pickedPrintOpts.includes(o.id) ? ' primary' : ''}" data-po="${esc(o.id)}" title="${esc(o.note || '')}">${esc(o.name)}</button>`).join('');
         box.querySelectorAll('[data-po]').forEach(b => b.onclick = () => {
+          if (pmodeVal === 'plain_only') { pmodeVal = 'plain_and_print'; paintPmode(); }
           const id = b.getAttribute('data-po');
           const i = window.__pickedPrintOpts.indexOf(id);
           if (i >= 0) window.__pickedPrintOpts.splice(i, 1); else window.__pickedPrintOpts.push(id);
@@ -501,6 +516,7 @@ async function productEditor(id, presetCat) {
           paint();
         });
       };
+      box.__paint = paint;
       paint();
       const chosen = opts.filter(o => window.__pickedPrintOpts.includes(o.id));
       const note = $('#f_printnote'); if (note && !note.value) note.value = chosen.map(o => o.name).join(' · ');
@@ -555,9 +571,9 @@ async function productEditor(id, presetCat) {
         material_label: $('#f_matlabel').value.trim() || null,
         print_min: numOrNull($('#f_printmin').value),
         print_mode: pmodeVal || null,
-        print_option_ids: window.__pickedPrintOpts || [],
-        print_faces_max: Number($('#f_printfaces').value || 1),
-        print_color_names: $('#f_printnames').value === 'auto' ? null : ($('#f_printnames').value === 'yes'),
+        print_option_ids: pmodeVal === 'plain_only' ? [] : (window.__pickedPrintOpts || []),
+        print_faces_max: pmodeVal === 'plain_only' ? null : Number($('#f_printfaces').value || 1),
+        print_color_names: pmodeVal === 'plain_only' ? false : ($('#f_printnames').value === 'auto' ? null : ($('#f_printnames').value === 'yes')),
         designs_max: numOrNull($('#f_designsmax').value),
         design_fee_logo: numOrNull($('#f_feelogo').value) || 0,
         design_fee_layout: numOrNull($('#f_feelayout').value) || 0,
@@ -573,6 +589,8 @@ async function productEditor(id, presetCat) {
         video_caption: $('#f_ytcap').value.trim() || null
       };
       if (!body.name) throw new Error('اسم المنتج مطلوب');
+      if (pmodeVal && pmodeVal !== 'plain_only' && !(body.print_option_ids || []).length)
+        throw new Error('المنتج ده فيه طباعة — اختار نوع طباعة واحد على الأقل من القايمة، أو حوّله «سادة بس».');
       if (pmodeVal && pmodeVal !== (p.print_mode || '')) body.print_enabled = (pmodeVal !== 'plain_only');
       /* required columns: never send null where the table says NOT NULL */
       const REQ_NUM = { designs_max: 1, min_qty: 1, step: 1, per: 1, base: 0, sort: 0, design_fee_logo: 0, design_fee_layout: 0, design_extra_price: 0 };
