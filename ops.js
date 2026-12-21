@@ -309,7 +309,7 @@ function msgBubble(x) {
       ${tr ? `<div class="trline">الرسالة مترجمة من ${fromLabel}</div>` : ''}
       <div class="btext" dir="auto" style="white-space:pre-wrap">${esc(shown)}</div>
       ${tr ? `<details class="borig"><summary>النص الأصلي (${fromLabel})</summary><div dir="auto">${esc(orig)}</div></details>` : ''}
-      ${x.attachment ? `<div style="margin-top:6px"><a href="${SB}/storage/v1/object/public/support/${encodeURIComponent(x.attachment)}" target="_blank" rel="noopener">${esc(x.attachment_name || 'مرفق')}</a></div>` : ''}
+      ${x.attachment ? `<div style="margin-top:6px"><a href="#" class="attopen" data-att="${esc(String(x.attachment))}" style="color:#2563eb">${esc(x.attachment_name || 'مرفق')} — افتح</a></div>` : ''}
       ${needTr ? `<div style="margin-top:5px"><a href="#" class="trask" data-mid="${esc(String(x.id))}" style="font-size:11.5px;color:#2563eb;text-decoration:none">ترجم للعربي</a></div>` : ''}
     </div></div>`;
 }
@@ -539,6 +539,20 @@ async function supportOpen(userId, sessionId, whoName) {
       };
       paint();
     })();
+    /* المرفقات: البكت خاص، بنطلّع رابط موقّع مؤقت وقت الفتح */
+    m.body.addEventListener('click', async function(ev){
+      var a=ev.target&&ev.target.closest?ev.target.closest('.attopen'):null;
+      if(!a) return;
+      ev.preventDefault();
+      var path=a.getAttribute('data-att')||'';
+      if(/^https?:/i.test(path)){ window.open(path,'_blank','noopener'); return; }
+      try{
+        var r=await api('/storage/v1/object/sign/support-files/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:{expiresIn:3600}});
+        var tok=(r&&(r.signedURL||r.signedUrl))||'';
+        var u=tok? (SB+'/storage/v1/object/sign/support-files/'+path.split('/').map(encodeURIComponent).join('/')+'?token='+encodeURIComponent(tok.split('token=')[1]||tok)) : '';
+        if(u) window.open(u,'_blank','noopener'); else toast('مش قادر أفتح المرفق','bad');
+      }catch(e){ toast('فشل فتح المرفق: '+e.message,'bad'); }
+    });
     m.el.querySelector('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
       try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); window.__threadLive = null; m.close(); refreshSupportBadge(); if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload(); }
       catch (e) { toast('فشل: ' + e.message, 'bad'); }
