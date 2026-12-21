@@ -18,7 +18,8 @@ const WEB_ITEMS = [
   { id: 'reports', t: 'التقارير', s: 'أرقام المتجر والطلبات', perm: 'orders_view', color: 'blue' },
   { id: 'ads', t: 'الإعلانات', s: 'بانرات الموقع والتطبيق', perm: 'products_edit', color: 'pink' },
   { id: 'platforms', t: 'المنصات', s: 'منصات التواصل الظاهرة', perm: 'products_edit', color: 'grey' },
-  { id: 'errors', t: 'أخطاء العملاء', s: 'أخطاء ظهرت للعملاء على الموقع', perm: 'orders_view', color: 'pink' }
+  { id: 'errors', t: 'أخطاء العملاء', s: 'أخطاء ظهرت للعملاء على الموقع', perm: 'orders_view', color: 'pink' },
+  { id: 'pwrequests', t: 'استعادة كلمة السر', s: 'عملاء طلبوا استعادة من الموقع', perm: 'customers_view', color: 'gold' }
 ];
 
 VIEWS.more = {
