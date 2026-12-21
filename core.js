@@ -29,7 +29,19 @@ function saveSess(j) {
 function clearSess() { localStorage.removeItem(SKEY); S.sess = null; S.profile = null; S.perms = []; }
 
 /* رسايل الأخطاء بالإنجليزي من Supabase/PostgREST بتتحول لعربي واضح */
-function arErr(msg, status) {
+/* تسجيل أي خطأ خام في شاشة أخطاء العملاء (من غير بيانات حساسة) */
+function logErr(msg, status, path) {
+  try {
+    const body = { kind: 'admin', page: location.pathname, product_id: null,
+      message: String(msg == null ? '' : msg).slice(0, 500),
+      detail: String(path || '').slice(0, 200) + ' HTTP ' + (status || ''),
+      user_agent: navigator.userAgent, url: location.origin + location.pathname, meta: { k: 'admin' } };
+    fetch(SB + '/rest/v1/site_errors', { method: 'POST', keepalive: true,
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(body) }).catch(function () {});
+  } catch (e) {}
+}
+function arErr(msg, status, path) {
   const m = String(msg == null ? '' : msg);
   if (/invalid login credentials/i.test(m)) return 'الإيميل أو الباسورد غلط';
   if (/invalid code/i.test(m)) return 'كود التفعيل غلط أو مستخدم قبل كده — اطلب كود جديد من الإدارة';
@@ -45,7 +57,18 @@ function arErr(msg, status) {
   if (/row-level security|permission denied|42501/i.test(m) || status === 403) return 'مش عندك صلاحية تعمل ده';
   if (/jwt|token is expired|invalid claim/i.test(m) || status === 401) return 'الجلسة انتهت — سجّل الدخول تاني';
   if (/failed to fetch|networkerror|load failed/i.test(m)) return 'مفيش اتصال بالإنترنت — جرّب تاني';
-  return m || ('خطأ ' + (status || ''));
+  if (/database error querying schema/i.test(m)) return 'حصلت مشكلة في السيرفر — جرّب تاني بعد لحظة، ولو كررت كلّمنا';
+  if (/signups? (are )?(disabled|not allowed)|email signups are disabled/i.test(m)) return 'التسجيل مقفول دلوقتي — كلّمنا';
+  if (/duplicate key|already exists|23505/i.test(m)) return 'السجل ده موجود بالفعل';
+  if (/null value in column|not-null|23502/i.test(m)) return 'فيه بيانات مطلوبة ناقصة';
+  if (/foreign key|23503/i.test(m)) return 'مش قادر أربط البيانات — السجل المرتبط مش موجود';
+  if (/invalid input syntax|22P02|invalid text representation/i.test(m)) return 'صيغة البيانات غلط — راجع الخانات';
+  if (/does not exist|42P01|42703|PGRST20[0-9]/i.test(m)) return 'حصلت مشكلة في السيرفر — كلّمنا';
+  if (/JSON object requested|PGRST116/i.test(m)) return 'مفيش نتائج مطابقة';
+  if (/rate limit|too many|over_/i.test(m)) return 'محاولات كتير — استنى دقيقة وجرّب تاني';
+  /* أي إنجليزي خام أو رسالة مش معروفة: رسالة عربية عامة + تسجيل النص الأصلي */
+  if (/[A-Za-z]{3,}/.test(m)) { logErr(m, status, path); return 'حصلت مشكلة — جرّب تاني، ولو كررت كلّمنا'; }
+  return m || ('حصلت مشكلة — جرّب تاني، ولو كررت كلّمنا');
 }
 
 /* ---------- api ---------- */
@@ -77,7 +100,7 @@ async function api(path, opt) {
   let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = txt; }
   if (!r.ok) {
     const msg = (j && (j.message || j.msg || j.error_description || j.hint || j.error)) || ('HTTP ' + r.status);
-    const err = new Error(arErr(msg, r.status)); err.status = r.status; err.raw = msg; err.body = j; throw err;
+    const err = new Error(arErr(msg, r.status, path)); err.status = r.status; err.raw = msg; err.body = j; throw err;
   }
   if (opt.count) return { rows: j || [], total: Number((r.headers.get('content-range') || '').split('/')[1] || 0) };
   if (opt.method === 'PATCH' && Array.isArray(j) && j.length === 0) {
