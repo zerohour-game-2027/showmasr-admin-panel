@@ -168,10 +168,14 @@ async function orderOpen(id) {
       const body = { status: s };
       if (s === 'done' && !o.delivered_at) body.delivered_at = new Date().toISOString();
       try {
-        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=minimal' });
-        $('#curStatus').innerHTML = stPill(s); toast('اتحدثت الحالة', 'ok');
-        if (s !== o.status) { await audit('order_status', (STATUS[o.status] || o.status || '—') + ' ← ' + (STATUS[s] || s)); o.status = s; }
-      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+        const rows = await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=representation' });
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        if (!row || !row.status) throw Object.assign(new Error('معندكش صلاحية تغيير حالة الطلب'), { status: 403 });
+        $('#curStatus').innerHTML = stPill(row.status); toast('اتحدثت الحالة', 'ok');
+        if (row.status !== o.status) { await audit('order_status', (STATUS[o.status] || o.status || '—') + ' ← ' + (STATUS[row.status] || row.status)); o.status = row.status; }
+      } catch (e) {
+        toast(e && e.status === 403 ? 'معندكش صلاحية تغيير حالة الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحدّث الحالة')), 'bad');
+      }
     };
     async function reopen() { m.close(); orderOpen(id); }
     const refreshOrderTotals = async () => {
@@ -180,7 +184,7 @@ async function orderOpen(id) {
         const its = all.filter(x => !x.cancelled_at);
         const sum = its.reduce((a, x) => a + (Number(x.line_total) || 0), 0);
         const pt = its.reduce((a, x) => a + (Number(x.print_price) || 0), 0);
-        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { subtotal: sum, item_count: its.length, print_total: pt }, prefer: 'return=minimal' });
+        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { subtotal: sum, item_count: its.length, print_total: pt }, prefer: 'return=representation' });
       } catch (e) { toast('الفاتورة مش اتحدّثت — راجع الإجمالي', 'bad'); }
     };
     m.body.querySelectorAll('[data-qs]').forEach(b => b.onclick = async () => {
@@ -189,7 +193,7 @@ async function orderOpen(id) {
       const qty = Number(inp && inp.value);
       if (!qty || qty <= 0) { toast('اكتب كمية صح', 'bad'); return; }
       try {
-        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { qty }, prefer: 'return=minimal' });
+        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { qty }, prefer: 'return=representation' });
         await refreshOrderTotals(); await audit('order_item_qty', itId + ' → ' + qty);
         toast('اتعدلت الكمية', 'ok'); await reopen();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
@@ -198,7 +202,7 @@ async function orderOpen(id) {
       const itId = b.getAttribute('data-qd');
       if (!confirm('ألغي البند من الطلب؟')) return;
       try {
-        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { cancelled_at: new Date().toISOString() }, prefer: 'return=minimal' });
+        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { cancelled_at: new Date().toISOString() }, prefer: 'return=representation' });
         await refreshOrderTotals(); await audit('order_item_del', itId);
         toast('اتلغى البند', 'ok'); await reopen();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
@@ -215,7 +219,7 @@ async function orderOpen(id) {
       if (!pid) { toast('اختار منتج', 'bad'); return; }
       if (!qty || qty <= 0) { toast('اكتب كمية صح', 'bad'); return; }
       try {
-        await api('/rest/v1/order_items', { method: 'POST', body: { order_id: id, product_id: pid, qty }, prefer: 'return=minimal' });
+        await api('/rest/v1/order_items', { method: 'POST', body: { order_id: id, product_id: pid, qty }, prefer: 'return=representation' });
         await refreshOrderTotals(); await audit('order_item_add', pid + ' × ' + qty);
         toast('اتضاف البند', 'ok'); await reopen();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
@@ -236,7 +240,7 @@ async function orderOpen(id) {
         print_total: $('#smPrint').value === '' ? null : Number($('#smPrint').value)
       };
       try {
-        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=minimal' });
+        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=representation' });
         o.shipping_method = body.shipping_method; o.shipping_amount = body.shipping_amount; o.print_total = body.print_total;
         toast('اتحفظت الفاتورة', 'ok');
         await audit('order_invoice', 'شحن: ' + (body.shipping_method || '—') + ' · ' + (body.shipping_amount == null ? '—' : money(body.shipping_amount)) + ' · طباعة ' + (body.print_total == null ? '—' : money(body.print_total)));
@@ -247,7 +251,7 @@ async function orderOpen(id) {
       const amt = Number($('#depAmt').value);
       if (!amt) { toast('اكتب مبلغ الدفعة', 'bad'); return; }
       try {
-        await api('/rest/v1/payments', { method: 'POST', body: { order_id: id, amount: amt, method: $('#depMethod').value, paid_at: new Date().toISOString() }, prefer: 'return=minimal' });
+        await api('/rest/v1/payments', { method: 'POST', body: { order_id: id, amount: amt, method: $('#depMethod').value, paid_at: new Date().toISOString() }, prefer: 'return=representation' });
         $('#depAmt').value = '';
         toast('اتسجلت الدفعة', 'ok');
         await audit('order_payment', money(amt) + ' · ' + $('#depMethod').value);
@@ -258,10 +262,12 @@ async function orderOpen(id) {
     $('#saveNotes').onclick = async () => {
       const note = $('#onotes').value.trim() || null;
       try {
-        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { notes: note }, prefer: 'return=minimal' });
+        const nrows = await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { notes: note }, prefer: 'return=representation' });
+        const nrow = Array.isArray(nrows) ? nrows[0] : nrows;
+        if (!nrow || nrow.id === undefined) throw Object.assign(new Error('معندكش صلاحية تعديل الطلب'), { status: 403 });
         toast('اتحفظت الملاحظات', 'ok');
         if ((note || '') !== (o.notes || '')) { await audit('order_notes', note ? ('ملاحظات: ' + note) : 'تمسح الملاحظات'); o.notes = note; }
-      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      } catch (e) { toast(e && e.status === 403 ? 'معندكش صلاحية تعديل الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحفظ')), 'bad'); }
     };
   } catch (e) { showErr(m.body, e); }
 }
