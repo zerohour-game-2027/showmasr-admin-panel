@@ -176,7 +176,8 @@ async function orderOpen(id) {
     async function reopen() { m.close(); orderOpen(id); }
     const refreshOrderTotals = async () => {
       try {
-        const its = await api('/rest/v1/order_items?select=line_total,print_price,design_fee&order_id=eq.' + encodeURIComponent(id)) || [];
+        const all = await api('/rest/v1/order_items?select=line_total,print_price,design_fee,cancelled_at&order_id=eq.' + encodeURIComponent(id)) || [];
+        const its = all.filter(x => !x.cancelled_at);
         const sum = its.reduce((a, x) => a + (Number(x.line_total) || 0), 0);
         const pt = its.reduce((a, x) => a + (Number(x.print_price) || 0), 0);
         await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { subtotal: sum, item_count: its.length, print_total: pt }, prefer: 'return=minimal' });
@@ -195,11 +196,11 @@ async function orderOpen(id) {
     });
     m.body.querySelectorAll('[data-qd]').forEach(b => b.onclick = async () => {
       const itId = b.getAttribute('data-qd');
-      if (!confirm('أحذف البند من الطلب؟')) return;
+      if (!confirm('ألغي البند من الطلب؟')) return;
       try {
-        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'DELETE', prefer: 'return=minimal' });
+        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { cancelled_at: new Date().toISOString() }, prefer: 'return=minimal' });
         await refreshOrderTotals(); await audit('order_item_del', itId);
-        toast('اتحذف البند', 'ok'); await reopen();
+        toast('اتلغى البند', 'ok'); await reopen();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
     });
     (async () => {
