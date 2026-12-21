@@ -506,6 +506,7 @@ async function productEditor(id, presetCat) {
       if (!opts.length) { box.innerHTML = '<span class="muted">مفيش أنواع طباعة في القايمة — ضيفها من «الإدارة ← أنواع الطباعة».</span>'; return; }
       const paint = () => {
         box.innerHTML = opts.map(o => `<button type="button" class="btn sm${window.__pickedPrintOpts.includes(o.id) ? ' primary' : ''}" data-po="${esc(o.id)}" title="${esc(o.note || '')}">${esc(o.name)}</button>`).join('');
+        box.querySelectorAll('[data-po]').forEach(b => { if (pmodeVal === 'plain_only') b.disabled = true; });
         box.querySelectorAll('[data-po]').forEach(b => b.onclick = () => {
           if (pmodeVal === 'plain_only') { pmodeVal = 'plain_and_print'; paintPmode(); }
           const id = b.getAttribute('data-po');
@@ -520,6 +521,7 @@ async function productEditor(id, presetCat) {
       paint();
       const chosen = opts.filter(o => window.__pickedPrintOpts.includes(o.id));
       const note = $('#f_printnote'); if (note && !note.value) note.value = chosen.map(o => o.name).join(' · ');
+      paintPmode();
     })();
     paintPmode();
   }
