@@ -117,6 +117,27 @@ async function orderOpen(id) {
         <div class="card"><div class="k">الشحن (${esc(o.shipping_method || '—')})</div><div class="v">${money(o.shipping_amount)}</div></div>
       </div>
       <div class="card" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between"><div class="k">الإجمالي (مع الشحن)</div><div class="v">${money(grandTotal)}</div></div>
+      <div class="sect"><h4>الفاتورة والشحن</h4>
+        <div class="grid3">
+          <div class="field"><label>طريقة الاستلام</label><select id="smMethod">
+            <option value=""${!o.shipping_method ? ' selected' : ''}>لسه مش متحدد</option>
+            <option value="pickup"${o.shipping_method === 'pickup' ? ' selected' : ''}>استلام من المكتب</option>
+            <option value="carrier"${o.shipping_method === 'carrier' ? ' selected' : ''}>شركة شحن</option>
+            <option value="transport"${o.shipping_method === 'transport' ? ' selected' : ''}>نقل</option>
+          </select></div>
+          <div class="field"><label>مبلغ الشحن</label><input id="smShip" type="number" step="any" value="${o.shipping_amount == null ? '' : o.shipping_amount}"></div>
+          <div class="field"><label>تكلفة الطباعة</label><input id="smPrint" type="number" step="any" value="${o.print_total == null ? '' : o.print_total}"></div>
+        </div>
+        <button class="btn primary sm" id="smSaveInv" style="margin-top:8px">حفظ الفاتورة</button>
+      </div>
+      <div class="sect"><h4>العربون والمدفوع</h4>
+        <div id="smPaid" class="muted" style="font-size:12.5px">جارٍ التحميل…</div>
+        <div class="grid3" style="margin-top:8px">
+          <div class="field"><label>مبلغ الدفعة</label><input id="depAmt" type="number" step="any" placeholder="0"></div>
+          <div class="field"><label>الطريقة</label><select id="depMethod"><option value="cash">كاش</option><option value="instapay">إنستاباي</option><option value="vodafone">فودافون كاش</option><option value="bank">تحويل بنكي</option></select></div>
+          <div class="field"><label>&nbsp;</label><button class="btn primary sm" id="depAdd">تسجيل دفعة</button></div>
+        </div>
+      </div>
       <div class="sect"><h4>تغيير الحالة</h4>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <select id="nstatus" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px">
@@ -146,6 +167,41 @@ async function orderOpen(id) {
         if (s !== o.status) { await audit('order_status', (STATUS[o.status] || o.status || '—') + ' ← ' + (STATUS[s] || s)); o.status = s; }
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
     };
+    async function loadPaid() {
+      try {
+        const rows = await api('/rest/v1/payments?select=amount,method,paid_at&order_id=eq.' + encodeURIComponent(id) + '&order=paid_at.asc') || [];
+        const sum = rows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+        const total = (Number(subtotalShown) || 0) + (Number(o.print_total) || 0) + (Number(o.design_total) || 0) + (Number(o.shipping_amount) || 0);
+        $('#smPaid').innerHTML = 'المدفوع: <b>' + money(sum) + '</b> · الإجمالي: <b>' + money(total) + '</b> · المتبقي: <b>' + money(Math.max(0, total - sum)) + '</b>' +
+          (rows.length ? '<div style="margin-top:4px">' + rows.map(r => money(r.amount) + ' · ' + esc(r.method || '') + ' · ' + dt(r.paid_at)).join('<br>') + '</div>' : '');
+      } catch (e) { $('#smPaid').textContent = 'مش قادر أقرأ المدفوعات'; }
+    }
+    $('#smSaveInv').onclick = async () => {
+      const body = {
+        shipping_method: $('#smMethod').value || null,
+        shipping_amount: $('#smShip').value === '' ? null : Number($('#smShip').value),
+        print_total: $('#smPrint').value === '' ? null : Number($('#smPrint').value)
+      };
+      try {
+        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=minimal' });
+        o.shipping_method = body.shipping_method; o.shipping_amount = body.shipping_amount; o.print_total = body.print_total;
+        toast('اتحفظت الفاتورة', 'ok');
+        await audit('order_invoice', 'شحن: ' + (body.shipping_method || '—') + ' · ' + (body.shipping_amount == null ? '—' : money(body.shipping_amount)) + ' · طباعة ' + (body.print_total == null ? '—' : money(body.print_total)));
+        await loadPaid();
+      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    };
+    $('#depAdd').onclick = async () => {
+      const amt = Number($('#depAmt').value);
+      if (!amt) { toast('اكتب مبلغ الدفعة', 'bad'); return; }
+      try {
+        await api('/rest/v1/payments', { method: 'POST', body: { order_id: id, amount: amt, method: $('#depMethod').value, paid_at: new Date().toISOString() }, prefer: 'return=minimal' });
+        $('#depAmt').value = '';
+        toast('اتسجلت الدفعة', 'ok');
+        await audit('order_payment', money(amt) + ' · ' + $('#depMethod').value);
+        await loadPaid();
+      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    };
+    loadPaid();
     $('#saveNotes').onclick = async () => {
       const note = $('#onotes').value.trim() || null;
       try {
