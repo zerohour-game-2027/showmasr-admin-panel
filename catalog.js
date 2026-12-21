@@ -445,7 +445,7 @@ async function productEditor(id, presetCat, presetParent) {
         if (!r.ok) throw new Error((await r.text()).slice(0, 160));
       };
       const out = await smProcess(f, 1200, 0.72);
-      await up(name, out.marked);
+      await up(name, out.clean); /* العلامة المائية بقت من السيرفر (watermark-bot) مش من المتصفح */
       up('originals/products/' + name, out.clean).catch(() => {});
       imgs.push(name); drawImgs(); toast('اترفعت — متنساش تحفظ', 'ok');
     } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
@@ -475,7 +475,7 @@ async function productEditor(id, presetCat, presetParent) {
           const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(name), {
             method: 'POST',
             headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
-            body: (await smProcess(f, 1200, 0.72)).marked
+            body: (await smProcess(f, 1200, 0.82)).clean
           });
           if (!r.ok) throw new Error((await r.text()).slice(0, 140));
           mats[idx].images = (mats[idx].images || []).concat([name]);

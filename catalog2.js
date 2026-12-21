@@ -153,7 +153,7 @@ VIEWS.ads = {
         const nm = tag + '-' + Date.now() + '.' + (isImg ? 'jpg' : (f.name.split('.').pop() || 'png'));
         try {
           /* 1.11.97: صور الإعلانات بتاخد علامة شومصر — الفيديو زي ما هو */
-          const body = isImg ? (await smProcess(f, 1600, 0.82)).marked : f;
+          const body = isImg ? (await smProcess(f, 1600, 0.82)).clean : f;
           const r = await fetch(UPLOAD_BASE + 'ads/' + encodeURIComponent(nm), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': isImg ? 'image/jpeg' : (f.type || 'application/octet-stream'), 'x-upsert': 'true' }, body: body });
           if (!r.ok) throw new Error((await r.text()).slice(0, 140));
           $(targetEl).value = nm;
