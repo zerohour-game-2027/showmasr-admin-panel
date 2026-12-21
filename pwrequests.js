@@ -16,7 +16,11 @@ VIEWS.pwrequests = {
       list.innerHTML = '<div class="muted">جارٍ التحميل…</div>';
       let rows = [];
       try { rows = await api('/rest/v1/rpc/admin_list_password_requests', { method: 'POST', body: {} }); }
-      catch (e) { list.innerHTML = '<div class="muted">' + esc(e.message || 'مش قادر أقرأ الطلبات') + '</div>'; return; }
+      catch (e) {
+        const m = String(e.message || '');
+        list.innerHTML = '<div class="muted">' + (/forbidden/i.test(m) ? 'محتاج صلاحية «استعادة كلمة سر العملاء» عشان تشوف الطلبات دي.' : esc(m || 'مش قادر أقرأ الطلبات')) + '</div>';
+        return;
+      }
       if (!Array.isArray(rows) || !rows.length) { list.innerHTML = '<div class="muted">مفيش طلبات استعادة مفتوحة دلوقتي.</div>'; return; }
       list.innerHTML = `<table><thead><tr><th>الرقم / البريد</th><th>الوقت</th><th>العميل</th><th></th></tr></thead><tbody>` +
         rows.map(r => `<tr>
