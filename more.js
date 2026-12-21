@@ -17,7 +17,8 @@ const WEB_ITEMS = [
   { id: 'posts', t: 'المقالات', s: 'المدونة — كتابة ونشر وإعادة بناء الموقع', perm: 'posts_manage', color: 'warm' },
   { id: 'reports', t: 'التقارير', s: 'أرقام المتجر والطلبات', perm: 'orders_view', color: 'blue' },
   { id: 'ads', t: 'الإعلانات', s: 'بانرات الموقع والتطبيق', perm: 'products_edit', color: 'pink' },
-  { id: 'platforms', t: 'المنصات', s: 'منصات التواصل الظاهرة', perm: 'products_edit', color: 'grey' }
+  { id: 'platforms', t: 'المنصات', s: 'منصات التواصل الظاهرة', perm: 'products_edit', color: 'grey' },
+  { id: 'errors', t: 'أخطاء العملاء', s: 'أخطاء ظهرت للعملاء على الموقع', perm: 'orders_view', color: 'pink' }
 ];
 
 VIEWS.more = {
