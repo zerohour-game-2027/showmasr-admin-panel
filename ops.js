@@ -105,12 +105,12 @@ async function orderOpen(id) {
       });
       if (o.subtotal != null) L.push('الإجمالي: ' + money(o.subtotal) + ' ج.م');
       if (o.customer_name) L.push('الاسم: ' + o.customer_name);
-      const _ph=(o && o.customer_phone) || (contact && contact.phone);
+      const _ph=can('customers_contact') ? ((o && o.customer_phone) || (contact && contact.phone)) : '';
       if (_ph) L.push('واتساب: ' + _ph);
       if (contact && contact.address) L.push('العنوان: ' + contact.address);
       return L.join('\n');
     })();
-    const waPhone = String((o && o.customer_phone) || (contact && contact.phone) || '').replace(/\D/g, '');
+    const waPhone = can('customers_contact') ? String((o && o.customer_phone) || (contact && contact.phone) || '').replace(/\D/g, '') : '';
     const waHref = waPhone ? ('https://wa.me/' + (waPhone.indexOf('0') === 0 ? '2' + waPhone : waPhone) + '?text=' + encodeURIComponent(waText)) : '';
     const waBlock = `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>واتساب العميل</b></div><div style="padding:12px 14px">
       ${waHref ? `<a class="btn primary" href="${waHref}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">ابعت الطلب على واتساب (${esc(waPhone)})</a>`
@@ -126,7 +126,7 @@ async function orderOpen(id) {
       ${contactBlock}${waBlock}
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
         ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th><th>تعديل</th></tr></thead><tbody>` +
-          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${(pmodes[it.product_id] && typeof pmPill === 'function') ? ' ' + pmPill(pmodes[it.product_id].print_mode) : ''}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.print_option_name ? ' <span class="muted">· طباعة: ' + esc(it.print_option_name) + '</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
+          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.print_option_name ? ' <span class="muted">· طباعة: ' + esc(it.print_option_name) + '</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
             <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${unitOf(it) == null ? '—' : money(unitOf(it))}${(pmodes[it.product_id] && Number(pmodes[it.product_id].per) > 1) ? `<div class="muted" style="font-size:11px">لكل ${pmodes[it.product_id].per} ${esc(pmodes[it.product_id].qty_unit || '')}</div>` : ''}</td><td class="num">${money(it.line_total)}</td>
             <td class="num">${money(it.print_price)}</td><td class="num">${money(it.design_fee)}</td>
             <td class="row-actions" style="white-space:nowrap"><input type="number" step="any" value="${it.qty}" data-qq="${esc(it.id)}" style="width:74px;padding:4px 6px;border:1px solid var(--line);border-radius:6px"><button class="btn sm" data-qs="${esc(it.id)}">حفظ</button><button class="btn sm" data-qd="${esc(it.id)}">حذف</button></td></tr>`).join('') + '</tbody></table>'
@@ -192,7 +192,7 @@ async function orderOpen(id) {
         const rows = await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=representation' });
         const row = Array.isArray(rows) ? rows[0] : rows;
         if (!row || !row.status) throw Object.assign(new Error('معندكش صلاحية تغيير حالة الطلب'), { status: 403 });
-        $('#curStatus').innerHTML = stPill(row.status); toast('اتحدثت الحالة', 'ok');
+        $('#curStatus').innerHTML = stPill(row.status); toast('اتحدثت الحالة', 'ok'); await reopen();
         if (row.status !== o.status) { await audit('order_status', (STATUS[o.status] || o.status || '—') + ' ← ' + (STATUS[row.status] || row.status)); o.status = row.status; }
       } catch (e) {
         toast(e && e.status === 403 ? 'معندكش صلاحية تغيير حالة الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحدّث الحالة')), 'bad');
@@ -263,7 +263,7 @@ async function orderOpen(id) {
       try {
         await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=representation' });
         o.shipping_method = body.shipping_method; o.shipping_amount = body.shipping_amount; o.print_total = body.print_total;
-        toast('اتحفظت الفاتورة', 'ok');
+        toast('اتحفظت الفاتورة', 'ok'); await reopen();
         await audit('order_invoice', 'شحن: ' + (body.shipping_method || '—') + ' · ' + (body.shipping_amount == null ? '—' : money(body.shipping_amount)) + ' · طباعة ' + (body.print_total == null ? '—' : money(body.print_total)));
         await loadPaid();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
@@ -274,7 +274,7 @@ async function orderOpen(id) {
       try {
         await api('/rest/v1/payments', { method: 'POST', body: { order_id: id, amount: amt, method: $('#depMethod').value, paid_at: new Date().toISOString() }, prefer: 'return=representation' });
         $('#depAmt').value = '';
-        toast('اتسجلت الدفعة', 'ok');
+        toast('اتسجلت الدفعة', 'ok'); await reopen();
         await audit('order_payment', money(amt) + ' · ' + $('#depMethod').value);
         await loadPaid();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
