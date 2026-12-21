@@ -97,13 +97,32 @@ async function orderOpen(id) {
     const contactBlock = contact
       ? `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px">${esc(contact.phone || 'مفيش موبايل')} · ${esc(contact.address || 'مفيش عنوان')}</div></div>`
       : `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px" class="muted">${can('customers_contact') ? 'مفيش بيانات تواصل مسجلة على الطلب — راجع ملف العميل' : 'محتاج صلاحية «بيانات تواصل العملاء» عشان تشوف الموبايل والعنوان'}</div></div>`;
+    /* واتساب للعميل: اللينك والنص بيتبنوا من الطلب ده بس (كوده وبنوده ورقمه) — مفيش لينك ثابت */
+    const waText = (function () {
+      const L = ['طلب شومصر رقم ' + (o.id || '')];
+      (o.order_items || []).forEach(function (it, i) {
+        L.push((i + 1) + ') ' + (it.product_name || '') + ' — ' + (it.qty != null ? it.qty : '') + ' ' + (it.qty_unit || '') + ' — ' + (it.print_on ? 'مطبوع' : 'سادة'));
+      });
+      if (o.subtotal != null) L.push('الإجمالي: ' + money(o.subtotal) + ' ج.م');
+      if (o.customer_name) L.push('الاسم: ' + o.customer_name);
+      if (contact && contact.phone) L.push('واتساب: ' + contact.phone);
+      if (contact && contact.address) L.push('العنوان: ' + contact.address);
+      return L.join('\n');
+    })();
+    const waPhone = (contact && String(contact.phone || '').replace(/\D/g, '')) || '';
+    const waHref = waPhone ? ('https://wa.me/' + (waPhone.indexOf('0') === 0 ? '2' + waPhone : waPhone) + '?text=' + encodeURIComponent(waText)) : '';
+    const waBlock = `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>واتساب العميل</b></div><div style="padding:12px 14px">
+      ${waHref ? `<a class="btn primary" href="${waHref}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">ابعت الطلب على واتساب (${esc(waPhone)})</a>`
+               : `<span class="muted">مفيش رقم واتساب على الطلب ده — ${can('customers_contact') ? 'راجع ملف العميل' : 'محتاج صلاحية بيانات تواصل العملاء'}</span>`}
+      <button type="button" class="btn" id="waCopy" style="margin-inline-start:8px">انسخ نص الطلب</button>
+      <div class="muted" id="waCopyMsg" style="margin-top:8px;font-size:12px"></div></div></div>`;
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
         <div class="field"><label>العميل</label><div><b>${esc(custName(o.user_id))}</b></div></div>
         <div class="field"><label>تاريخ الطلب</label><div>${dt(o.created_at)}</div></div>
         <div class="field"><label>الحالة</label><div id="curStatus">${stPill(o.status)}</div></div>
       </div>
-      ${contactBlock}
+      ${contactBlock}${waBlock}
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
         ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th><th>تعديل</th></tr></thead><tbody>` +
           items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${(pmodes[it.product_id] && typeof pmPill === 'function') ? ' ' + pmPill(pmodes[it.product_id].print_mode) : ''}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.print_option_name ? ' <span class="muted">· طباعة: ' + esc(it.print_option_name) + '</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
@@ -163,6 +182,7 @@ async function orderOpen(id) {
       try { await rpc('sm_audit_order', { p_action: action, p_order: id, p_detail: detail }); }
       catch (e) { toast('اتحفظ التغيير بس السجل ماسجّلش', 'bad'); }
     };
+    try { const wc = $('#waCopy'); if (wc) wc.onclick = function () { try { navigator.clipboard.writeText(waText).then(function(){ var m=$('#waCopyMsg'); if(m) m.textContent='اتنسخ ✓'; }).catch(function(){ var m=$('#waCopyMsg'); if(m) m.textContent='مش قادر أنسخ تلقائي'; }); } catch (e) {} }; } catch (e) {}
     $('#saveStatus').onclick = async () => {
       const s = $('#nstatus').value;
       const body = { status: s };
