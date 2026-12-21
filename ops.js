@@ -487,6 +487,7 @@ async function supportOpen(userId, sessionId, whoName) {
       <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
         <button class="btn primary" id="sendReply">إرسال</button>
         <button class="btn" id="langBtn"></button>
+        <button class="btn" id="sAllow" title="لما يبقى مفعّل، العميل بيشوف زرار رفع الصور في الشات">اسمح برفع الصور: <b id="sAllowState">…</b></button>
         <button class="btn" id="sClose" style="color:#b42318;border-color:#fda29b">إنهاء المحادثة</button>
         <div style="flex:1"></div>
         <span class="muted" style="font-size:11.5px">Ctrl+Enter</span></div>`;
@@ -513,6 +514,31 @@ async function supportOpen(userId, sessionId, whoName) {
         if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload();
       } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
     };
+    /* سويتش «اسمح برفع الصور» لكل محادثة */
+    (async function(){
+      var btn=m.el.querySelector('#sAllow'), st=m.el.querySelector('#sAllowState');
+      if(!btn||!st||!sessionId) return;
+      var cur=false;
+      async function paint(){
+        try{
+          var rows=await api('/rest/v1/sm_support_sessions?select=allow_attachments&id=eq.'+encodeURIComponent(sessionId));
+          cur=!!(rows&&rows[0]&&rows[0].allow_attachments);
+        }catch(e){}
+        st.textContent=cur?'مفعّل':'مقفول';
+        st.style.color=cur?'#067647':'#b42318';
+        btn.style.borderColor=cur?'#75e0a7':'';
+      }
+      btn.onclick=async function(){
+        var want=!cur;
+        btn.disabled=true;
+        try{
+          await api('/rest/v1/sm_support_sessions?id=eq.'+encodeURIComponent(sessionId),{method:'PATCH',prefer:'return=representation',body:{allow_attachments:want}});
+          cur=want; await paint(); toast(want?'العميل هيشوف زرار رفع الصور':'اتقفل رفع الصور','ok');
+        }catch(e){ toast('فشل: '+e.message,'bad'); }
+        btn.disabled=false;
+      };
+      paint();
+    })();
     m.el.querySelector('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
       try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); window.__threadLive = null; m.close(); refreshSupportBadge(); if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload(); }
       catch (e) { toast('فشل: ' + e.message, 'bad'); }
