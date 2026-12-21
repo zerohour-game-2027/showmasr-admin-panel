@@ -105,11 +105,12 @@ async function orderOpen(id) {
       });
       if (o.subtotal != null) L.push('الإجمالي: ' + money(o.subtotal) + ' ج.م');
       if (o.customer_name) L.push('الاسم: ' + o.customer_name);
-      if (contact && contact.phone) L.push('واتساب: ' + contact.phone);
+      const _ph=(o && o.customer_phone) || (contact && contact.phone);
+      if (_ph) L.push('واتساب: ' + _ph);
       if (contact && contact.address) L.push('العنوان: ' + contact.address);
       return L.join('\n');
     })();
-    const waPhone = (contact && String(contact.phone || '').replace(/\D/g, '')) || '';
+    const waPhone = String((o && o.customer_phone) || (contact && contact.phone) || '').replace(/\D/g, '');
     const waHref = waPhone ? ('https://wa.me/' + (waPhone.indexOf('0') === 0 ? '2' + waPhone : waPhone) + '?text=' + encodeURIComponent(waText)) : '';
     const waBlock = `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>واتساب العميل</b></div><div style="padding:12px 14px">
       ${waHref ? `<a class="btn primary" href="${waHref}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">ابعت الطلب على واتساب (${esc(waPhone)})</a>`
