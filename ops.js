@@ -350,6 +350,16 @@ VIEWS.support = {
         document.title = SUPPORT_UNREAD ? '(' + SUPPORT_UNREAD + ') ' + BASE_TITLE : BASE_TITLE;
         const only = $('#sOpenOnly').checked;
         const rows = threads.filter(t => !only || !t.closed_at);
+        /* نوع التذكرة (طلب/شكوى) ممكن ميجيش في admin_support_threads — بنجيبه من الجلسات */
+        const _kinds = {};
+        const _ids = rows.map(t => t.id).filter(Boolean);
+        if (_ids.length) {
+          try {
+            const _ks = await api('/rest/v1/sm_support_sessions?select=id,kind&id=in.(' + _ids.map(encodeURIComponent).join(',') + ')');
+            (_ks || []).forEach(k => { _kinds[k.id] = k.kind; });
+          } catch (e) { }
+        }
+        const kindLabel = (k) => k === 'complaint' ? 'شكوى' : (k === 'request' ? 'طلب' : (k || ''));
         box.innerHTML = rows.length ? `<table><thead><tr><th>العميل</th><th>النوع</th><th>الحالة</th><th>آخر رسالة</th><th>آخر وقت</th><th>غير مقروء</th><th>فتح</th></tr></thead><tbody>` +
           rows.map(t => {
             const unread = t.unread != null ? t.unread : (t.unread_admin != null ? t.unread_admin : 0);
@@ -357,7 +367,7 @@ VIEWS.support = {
             const sub = [t.username, t.phone || t.customer_no].filter(Boolean).join(' · ');
             const last = t.last_body || t.last_message || '';
             return `<tr><td><b>${esc(who)}</b><div class="muted mono">${esc(sub)}</div></td>
-              <td>${esc(t.kind || '')}</td>
+              <td>${esc(kindLabel(t.kind || _kinds[t.id] || ''))}</td>
               <td>${t.closed_at ? '<span class="pill">مقفول</span>' : '<span class="pill ok">مفتوح</span>'}${t.solved ? ' <span class="pill info">محلول</span>' : ''}</td>
               <td style="max-width:320px"><div class="muted" style="font-size:12px">${esc(t.last_sender === 'admin' ? 'فريق شومصر' : (t.last_sender === 'customer' ? 'العميل' : ''))}${langOf(last) === 'en' ? ' · <span class="pill">EN</span>' : ''}</div>${esc(String(last).slice(0, 90))}</td>
               <td class="nowrap">${dt(t.last_at || t.last_message_at || t.opened_at)}</td>
