@@ -2,7 +2,7 @@
 VIEWS.errorsapp = {
   title: 'أخطاء التطبيق',
   async render(el) {
-    el.innerHTML = `<div class="panel"><div class="bar"><b>أخطاء العملاء</b><span class="sp"></span>
+    el.innerHTML = `<div class="panel"><div class="bar"><b>أخطاء التطبيق</b><span class="sp"></span>
       <select id="eKind" style="min-width:150px"><option value="">كل الأنواع</option></select>
       <button class="btn sm" id="eReload">تحديث</button></div>
       <div id="eCounts" class="muted" style="margin:6px 0 10px;font-size:12.5px"></div>
