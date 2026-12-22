@@ -114,17 +114,14 @@ async function orderOpen(id) {
     const contactBlock = contact
       ? `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px">${esc(contact.phone || 'مفيش موبايل')} · ${esc(contact.address || 'مفيش عنوان')}</div></div>`
       : `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px" class="muted">${can('customers_contact') ? 'مفيش بيانات تواصل مسجلة على الطلب — راجع ملف العميل' : 'محتاج صلاحية «بيانات تواصل العملاء» عشان تشوف الموبايل والعنوان'}</div></div>`;
-    /* واتساب للعميل: اللينك والنص بيتبنوا من الطلب ده بس (كوده وبنوده ورقمه) — مفيش لينك ثابت */
-    const waText = (function () {
-      const L = ['طلب شومصر رقم ' + (o.id || '')];
-      (o.order_items || []).forEach(function (it, i) {
-        L.push((i + 1) + ') ' + (it.product_name || '') + ' — ' + (it.qty != null ? it.qty : '') + ' ' + (it.qty_unit || '') + ' — ' + (it.print_on ? 'مطبوع' : 'سادة'));
-      });
-      if (o.subtotal != null) L.push('الإجمالي: ' + money(o.subtotal) + ' ج.م');
-      if (o.customer_name) L.push('الاسم: ' + o.customer_name);
-      const _ph=can('customers_contact') ? ((o && o.customer_phone) || (contact && contact.phone)) : '';
-      if (_ph) L.push('واتساب: ' + _ph);
-      if (contact && contact.address) L.push('العنوان: ' + contact.address);
+    /* واتساب للعميل: نفس نص الطلب المعتمد (v1) من ordertext.js — مصدر واحد مع الموقع، مش نسخة تانية */
+    const waText = (function(){
+      try{
+        if(window.SM_ORDER_TEXT_FROM_ORDER) return window.SM_ORDER_TEXT_FROM_ORDER(o, items, contact);
+      }catch(e){}
+      const L=['طلب شومصر رقم '+(o.id||'')];
+      (o.order_items||items||[]).forEach(function(it,i){ L.push((i+1)+') '+(it.product_name||'')+' — '+(it.qty!=null?it.qty:'')+' '+(it.qty_unit||'')); });
+      if(o.subtotal!=null) L.push('الإجمالي: '+money(o.subtotal)+' ج.م');
       return L.join('\n');
     })();
     const waPhone = can('customers_contact') ? String((o && o.customer_phone) || (contact && contact.phone) || '').replace(/\D/g, '') : '';
