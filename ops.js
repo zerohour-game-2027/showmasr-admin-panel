@@ -17,7 +17,7 @@ const custName = (uid) => { const c = CUST.byId[uid]; return c ? (c.name || c.em
 VIEWS.orders = {
   title: 'الطلبات',
   async render(el) {
-    await loadCustomers();
+    /* قايمة العملاء بتتاخد في الخلفية — الأولوية إن الطلبات تظهر فورًا */
     let status = S.query.status || '', q = S.query.q || '', page = 0, per = 25;
     el.innerHTML = `<div class="panel">
       <div class="bar"><b>الطلبات</b>
@@ -26,6 +26,7 @@ VIEWS.orders = {
         </select>
         <input id="oq" placeholder="رقم الطلب" value="${esc(q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:160px">
         <div class="sp"></div>
+        <button class="btn" id="oreload" title="تحديث الطلبات">تحديث</button>
         <button class="btn" id="onew" title="إنشاء طلب من اللوحة">+ طلب جديد</button>
       </div><div id="olist"></div></div>`;
     const box = $('#olist');
@@ -36,7 +37,14 @@ VIEWS.orders = {
       if (q) f.push('id=ilike.*' + encodeURIComponent(q) + '*');
       f.push('order=created_at.desc', 'limit=' + per, 'offset=' + page * per);
       try {
-        const r = await api('/rest/v1/orders?' + f.join('&'), { count: true });
+        /* محاولة تانية لو رجع صفر وفيه إجمالي — الشبكة بترجع فاضي أحيانًا والطلبات موجودة */
+        let r = null, lastErr = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try { r = await api('/rest/v1/orders?' + f.join('&'), { count: true }); lastErr = null; } catch (e) { lastErr = e; r = null; }
+          if (r && (r.rows.length || !r.total)) break;
+          await new Promise(res => setTimeout(res, 500));
+        }
+        if (lastErr && !r) throw lastErr;
         box.innerHTML = r.rows.length ? `<table><thead><tr><th>الطلب</th><th>العميل</th><th>الحالة</th><th>عدد البنود</th><th>الإجمالي</th><th>الشحن</th><th>تاريخ</th><th></th></tr></thead><tbody>` +
           r.rows.map(o => `<tr>
             <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}</td>
@@ -46,7 +54,8 @@ VIEWS.orders = {
           `<div class="pager"><span>${r.total} طلب · صفحة ${page + 1}</span><div class="sp"></div>
             <button class="btn sm" id="oprev" ${page === 0 ? 'disabled' : ''}>السابق</button>
             <button class="btn sm" id="onext" ${(page + 1) * per >= r.total ? 'disabled' : ''}>التالي</button></div>`
-          : '<div class="empty">مفيش طلبات — قاعدة الطلبات لسه فاضية (ده طبيعي لو مفيش طلبات حقيقية).</div>';
+          : (r.total ? '<div class="empty">مفيش طلبات في الصفحة دي — دوس «تحديث».</div>'
+                     : '<div class="empty">مفيش طلبات — قاعدة الطلبات لسه فاضية (ده طبيعي لو مفيش طلبات حقيقية).</div>');
         if ($('#oprev')) $('#oprev').onclick = () => { page--; load(); };
         if ($('#onext')) $('#onext').onclick = () => { page++; load(); };
         box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => orderOpen(b.getAttribute('data-o')));
@@ -55,7 +64,10 @@ VIEWS.orders = {
     $('#ostatus').onchange = () => { status = $('#ostatus').value; page = 0; load(); };
     $('#oq').oninput = () => { clearTimeout(window.__oqT); window.__oqT = setTimeout(() => { q = $('#oq').value.trim(); page = 0; load(); }, 350); };
     $('#onew').onclick = () => orderCreate();
+    $('#oreload').onclick = () => load();
     load();
+    /* أسماء العملاء تتحمّل في الخلفية، وأول ما توصل نعيد رسم الجدول بالأسماء */
+    if (!CUST.ok) loadCustomers().then(() => { if (box.querySelector('table')) load(); });
   }
 };
 
@@ -63,10 +75,17 @@ async function orderOpen(id) {
   const m = modal({ title: 'طلب ' + id, wide: true, footer: false });
   m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
   try {
-    const [o] = await api('/rest/v1/orders?select=*&id=eq.' + encodeURIComponent(id));
+    /* التلاتة مع بعض بدل أربع لفّات ورا بعض — الدرج كان بيفضل «جاري التحميل…» */
+    const [orows, crows, irows] = await Promise.all([
+      api('/rest/v1/orders?select=*&id=eq.' + encodeURIComponent(id)),
+      api('/rest/v1/sm_order_contact?select=*&order_id=eq.' + encodeURIComponent(id)).catch(() => []),
+      api('/rest/v1/order_items?select=*&order_id=eq.' + encodeURIComponent(id) + '&order=position.asc').catch(() => [])
+    ]);
+    const o = (orows && orows[0]) || null;
     if (!o) throw new Error('الطلب مش موجود');
-    let items = [];
-    try { items = await api('/rest/v1/order_items?select=*&order_id=eq.' + encodeURIComponent(id) + '&order=position.asc'); } catch (e) { items = []; }
+    const contact = (crows && crows[0]) || null;
+    let items = irows || [];
+    if (!items.length) { try { items = await api('/rest/v1/order_items?select=*&order_id=eq.' + encodeURIComponent(id) + '&order=position.asc'); } catch (e) { items = []; } }
     /* نوع الطلب لكل منتج في البنود — بنجيبها مرة واحدة */
     let pmodes = {};
     try {
@@ -76,8 +95,6 @@ async function orderOpen(id) {
         (pr || []).forEach(x => { pmodes[x.id] = x; });
       }
     } catch (e) { pmodes = {}; }
-    let contact = null;
-    try { const c = await api('/rest/v1/sm_order_contact?select=*&order_id=eq.' + encodeURIComponent(id)); contact = (c && c[0]) || null; } catch (e) { }
     const c = CUST.byId[o.user_id];
     /* سعر الوحدة: الطلبات الجاية من الموقع بتحط السعر في tier_price وline_total وسايبة unit_price فاضي،
        فبنقع على tier_price وبعدها نقسم line_total على الكمية بدل ما نعرض صفر غلط. */
