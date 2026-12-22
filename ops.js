@@ -69,7 +69,7 @@ VIEWS.orders = {
       try{
         const rows = await rpc('admin_src_stats') || [];
         const el = document.getElementById('camps'); if(!el) return;
-        el.innerHTML = rows.length ? rows.map(c => `<span class="pill" style="margin-inline-end:6px">${esc(c.campaign)} · ${c.customers} عميل · ${c.orders} طلب</span>`).join('') : '<span class="muted" style="font-size:12px">مفيش حملات مسجلة بعد</span>';
+        el.innerHTML = rows.length ? rows.map(c => `<span class="pill" style="margin-inline-end:6px">${esc(c.campaign)} · ${c.customers} عميل · ${c.orders} طلب · ${c.visits||0} زيارة</span>`).join('') : '<span class="muted" style="font-size:12px">مفيش حملات مسجلة بعد</span>';
       }catch(e){}
     }
     $('#oreload').onclick = () => { load(); loadCamps(); };
