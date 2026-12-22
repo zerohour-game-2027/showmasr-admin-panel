@@ -401,6 +401,7 @@ async function productEditor(id, presetCat, presetParent) {
     <div id="imgList"></div>
     <div class="imgrow"><input id="imgNew" placeholder="اسم ملف الصورة في bucket product-images (مثال: p8.jpg)"><button class="btn sm" id="imgAdd">إضافة</button></div>
     <div class="imgrow"><input id="imgUpload" type="file" accept="image/*"><button class="btn sm" id="imgUpBtn">رفع صورة جديدة</button></div>
+    <div class="muted" style="font-size:12px;margin:6px 0 2px">المقاس المثالي للصورة: 1600×900 بكسل (16:9) — يعني 16×9 سم @300dpi. أي صورة أطول من كده بتتقص من فوق وتحت في كارت المنتج وصفحة المنتج.</div>
     <div class="grid2" style="margin-top:10px">
       <div class="field"><label>رابط فيديو يوتيوب</label><input id="f_yt" value="${esc(p.youtube_url || '')}" dir="ltr"></div>
       <div class="field"><label>تعليق الفيديو</label><input id="f_ytcap" value="${esc(p.video_caption || '')}"></div>
