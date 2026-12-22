@@ -133,7 +133,15 @@ async function loadProfile() {
   const uid = S.sess && S.sess.user && S.sess.user.id;
   let rows = [];
   try { rows = await api('/rest/v1/profiles?select=id,email,name,phone,role,permissions&id=eq.' + encodeURIComponent(uid)); } catch (e) { }
-  const p = (rows && rows[0]) || {};
+  let p = (rows && rows[0]) || {};
+  /* profiles ممكن يكون محجوب بـRLS — بنقرأ الدور من sm_profiles كمان (نفس الحساب، جدول تاني) */
+  if (!p.role) {
+    try {
+      const r2 = await api('/rest/v1/sm_profiles?select=user_id,email,name,phone,role&user_id=eq.' + encodeURIComponent(uid));
+      const q = (r2 && r2[0]) || {};
+      if (q.role) p = { id: q.user_id, email: q.email, name: q.name, phone: q.phone, role: q.role, permissions: p.permissions || [] };
+    } catch (e) { }
+  }
   S.profile = p;
   S.role = p.role || null;
   S.perms = Array.isArray(p.permissions) ? p.permissions.slice() : [];
@@ -152,7 +160,8 @@ async function loadProfile() {
         }
       }));
       S.perms = found;
-      S.role = found.length ? 'staff' : 'staff';
+      /* لو كل الصلاحيات راجعة true يبقى الحساب مالك (sm_can فيها استثناء owner) */
+      S.role = (found.length >= KNOWN_PERMS.length && KNOWN_PERMS.length > 0) ? 'owner' : 'staff';
     }
   }
 }
