@@ -376,6 +376,7 @@ async function productEditor(id, presetCat, presetParent) {
     <div style="display:flex;gap:20px;margin-top:10px;flex-wrap:wrap">
       <label class="chk"><input type="checkbox" id="f_printreq" ${p.print_required ? 'checked' : ''}> الطباعة إلزامية</label>
       <label class="chk"><input type="checkbox" id="f_overlapen" ${p.overlap_enabled ? 'checked' : ''}> تداخل مفعّل</label>
+      <label class="chk"><input type="checkbox" id="f_custsize" ${p.custom_size_enabled === false ? '' : 'checked'}> المقاس المخصوص متاح</label>
     </div>
   </div>
 
@@ -639,6 +640,7 @@ async function productEditor(id, presetCat, presetParent) {
         /* print_enabled مابيتكتبش إلا لما نوع الطلب يتغيّر — عشان أي حفظ عادي ما يمسحهوش */
         print_required: $('#f_printreq').checked,
         overlap_enabled: $('#f_overlapen').checked,
+        custom_size_enabled: $('#f_custsize') ? $('#f_custsize').checked : true,
         images: imgs,
         youtube_url: $('#f_yt').value.trim() || null,
         video_caption: $('#f_ytcap').value.trim() || null
