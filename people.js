@@ -140,7 +140,7 @@ VIEWS.customers = {
           m.close();
           if (typeof load === 'function') { try { await load(); } catch (e) {} }
         } catch (e) {
-          const t = String((e && e.message) || e || '');
+          const t = String((e && (e.raw || e.message)) || e || '') + ' | ' + String((e && e.message) || '');
           let ar = 'حصلت مشكلة — جرّب تاني';
           if (/username taken/i.test(t)) ar = 'اسم المستخدم ده محجوز — اختار غيره';
           else if (/phone taken/i.test(t)) ar = 'الرقم ده مستخدم لحساب تاني';
