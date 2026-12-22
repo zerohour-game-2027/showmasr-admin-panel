@@ -112,6 +112,50 @@ VIEWS.customers = {
       $('#cBody').querySelectorAll('[data-view]').forEach(b => b.onclick = () => customerCard(CUSTS.find(x => String(x.id || x.user_id) === b.getAttribute('data-view'))));
     }
 
+    /* تعديل بيانات العميل: الإيميل/اليوزر/الموبايل/الاسم — عبر admin_update_customer_v2 (نفس دالة تطبيق الإدارة) */
+    function editCustomer(c) {
+      const uid = c.id || c.user_id;
+      const m = modal({ title: 'تعديل بيانات العميل', wide: true });
+      m.body.innerHTML = `
+        <div class="field"><label>الاسم</label><input id="ecName" value="${esc(c.name || '')}"></div>
+        <div class="field"><label>اسم المستخدم</label><input id="ecUser" dir="ltr" value="${esc(c.username || '')}" placeholder="ahmed.ali"></div>
+        <div class="field"><label>الموبايل</label><input id="ecPhone" dir="ltr" inputmode="tel" value="${esc(c.phone || '')}" placeholder="01xxxxxxxxx"></div>
+        <div class="field"><label>الإيميل</label><input id="ecMail" dir="ltr" type="email" value="${esc(c.email || '')}" placeholder="name@example.com"></div>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">التعديل بيتم على الحساب نفسه (بيغيّر بيانات الدخول) مش على العرض بس، وبيتسجل في سجل التغييرات باسمك.</p>
+        <div id="ecMsg" style="margin-top:8px;font-size:13px"></div>
+        <div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" id="ecSave">حفظ التعديل</button><button class="btn" id="ecCancel">إلغاء</button></div>`;
+      const msgEl = m.body.querySelector('#ecMsg');
+      m.body.querySelector('#ecCancel').onclick = m.close;
+      const save = m.body.querySelector('#ecSave');
+      save.onclick = async () => {
+        msgEl.textContent = ''; msgEl.style.color = '';
+        const name = (m.body.querySelector('#ecName').value || '').trim();
+        const username = (m.body.querySelector('#ecUser').value || '').trim().toLowerCase();
+        const phone = (m.body.querySelector('#ecPhone').value || '').trim();
+        const email = (m.body.querySelector('#ecMail').value || '').trim().toLowerCase();
+        save.disabled = true; const old = save.textContent; save.textContent = 'بيتحفظ…';
+        try {
+          await rpc('admin_update_customer_v2', { p_user: uid, p_name: name, p_username: username, p_phone: phone, p_email: email });
+          toast('تم حفظ بيانات العميل ✓', 'ok');
+          m.close();
+          if (typeof load === 'function') { try { await load(); } catch (e) {} }
+        } catch (e) {
+          const t = String((e && e.message) || e || '');
+          let ar = 'حصلت مشكلة — جرّب تاني';
+          if (/username taken/i.test(t)) ar = 'اسم المستخدم ده محجوز — اختار غيره';
+          else if (/phone taken/i.test(t)) ar = 'الرقم ده مستخدم لحساب تاني';
+          else if (/email taken/i.test(t)) ar = 'الإيميل ده مستخدم لحساب تاني';
+          else if (/bad username/i.test(t)) ar = 'اسم المستخدم لازم يبدأ بحرف إنجليزي، من 3 لـ20، حروف وأرقام ونقطة أو شرطة بس';
+          else if (/bad phone/i.test(t)) ar = 'رقم الموبايل لازم 11 رقم ويبدأ بـ01';
+          else if (/bad email/i.test(t)) ar = 'صيغة الإيميل مش صحيحة';
+          else if (/name required/i.test(t)) ar = 'الاسم مطلوب';
+          else if (/forbidden/i.test(t)) ar = 'مش عندك صلاحية تعديل بيانات العملاء';
+          else if (/not a customer/i.test(t)) ar = 'الحساب ده مش عميل';
+          else if (/identity banned/i.test(t)) ar = 'الحساب محجوب — لازم يفك الحجب الأول';
+          msgEl.style.color = '#C0390F'; msgEl.textContent = ar;
+        } finally { save.disabled = false; save.textContent = old; }
+      };
+    }
     /* كارت العميل: بياناته + طلباته — للعرض بس، مفيش أي تعديل */
     async function customerCard(c) {
       if (!c) return;
@@ -133,6 +177,14 @@ VIEWS.customers = {
           <tr><th>الكود</th><td class="mono">${esc(uid || '—')}</td></tr>
         </tbody></table>
         <h4 style="margin:16px 0 8px">طلباته</h4><div id="ccOrders"><div class="empty">جاري التحميل…</div></div>`;
+      if (can('customers_edit') && canSeeContact) {
+        const eb = document.createElement('button');
+        eb.className = 'btn primary'; eb.textContent = 'تعديل البيانات';
+        eb.style.marginTop = '12px';
+        eb.onclick = () => editCustomer(c);
+        const h4 = m.body.querySelector('h4');
+        if (h4) m.body.insertBefore(eb, h4); else m.body.appendChild(eb);
+      }
       const box = m.body.querySelector('#ccOrders');
       if (!can('orders_view')) { box.innerHTML = '<div class="empty">محتاج صلاحية عرض الطلبات</div>'; return; }
       try {
