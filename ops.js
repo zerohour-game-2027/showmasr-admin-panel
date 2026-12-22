@@ -48,7 +48,7 @@ VIEWS.orders = {
         box.innerHTML = r.rows.length ? `<table><thead><tr><th>الطلب</th><th>العميل</th><th>الحالة</th><th>عدد البنود</th><th>الإجمالي</th><th>الشحن</th><th>تاريخ</th><th></th></tr></thead><tbody>` +
           r.rows.map(o => `<tr>
             <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}</td>
-            <td>${esc(custName(o.user_id))}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
+            <td>${o.user_id ? esc(custName(o.user_id)) : '<span class="pill info">زائر</span>'}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
             <td class="num">${money((o.subtotal != null && o.subtotal !== '') ? o.subtotal : (o.est_price != null ? o.est_price : 0))}</td><td class="num">${money(o.shipping_amount)}</td><td class="nowrap">${dt(o.created_at)}</td>
             <td class="row-actions"><button class="btn sm" data-o="${esc(o.id)}">فتح</button></td></tr>`).join('') + '</tbody></table>' +
           `<div class="pager"><span>${r.total} طلب · صفحة ${page + 1}</span><div class="sp"></div>
@@ -136,7 +136,7 @@ async function orderOpen(id) {
       <div class="muted" id="waCopyMsg" style="margin-top:8px;font-size:12px"></div></div></div>`;
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
-        <div class="field"><label>العميل</label><div><b>${esc(custName(o.user_id))}</b></div></div>
+        <div class="field"><label>العميل</label><div><b>${o.user_id ? esc(custName(o.user_id)) : '<span class="pill info">زائر</span> ' + esc(o.customer_name || 'بدون اسم')}</b></div></div>
         <div class="field"><label>تاريخ الطلب</label><div>${dt(o.created_at)}</div></div>
         <div class="field"><label>الحالة</label><div id="curStatus">${stPill(o.status)}</div></div>
       </div>
