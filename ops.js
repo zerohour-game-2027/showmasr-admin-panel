@@ -28,11 +28,11 @@ VIEWS.orders = {
         <div class="sp"></div>
         <button class="btn" id="oreload" title="تحديث الطلبات">تحديث</button>
         <button class="btn" id="onew" title="إنشاء طلب من اللوحة">+ طلب جديد</button>
-      </div><div id="olist"></div></div>`;
+      </div><div id="camps" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px"></div><div id="olist"></div></div>`;
     const box = $('#olist');
     async function load() {
       box.innerHTML = '<div class="empty">جاري التحميل…</div>';
-      const f = ['select=id,user_id,status,item_count,subtotal,shipping_method,shipping_amount,est_price,quote_needed,created_at,delivered_at,notes'];
+      const f = ['select=id,user_id,status,item_count,subtotal,shipping_method,shipping_amount,est_price,quote_needed,created_at,delivered_at,notes,src_campaign'];
       if (status) f.push('status=eq.' + status);
       if (q) f.push('id=ilike.*' + encodeURIComponent(q) + '*');
       f.push('order=created_at.desc', 'limit=' + per, 'offset=' + page * per);
@@ -47,7 +47,7 @@ VIEWS.orders = {
         if (lastErr && !r) throw lastErr;
         box.innerHTML = r.rows.length ? `<table><thead><tr><th>الطلب</th><th>العميل</th><th>الحالة</th><th>عدد البنود</th><th>الإجمالي</th><th>الشحن</th><th>تاريخ</th><th></th></tr></thead><tbody>` +
           r.rows.map(o => `<tr>
-            <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}</td>
+            <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}${o.src_campaign ? ' <span class="pill info" title="حملة">' + esc(o.src_campaign) + '</span>' : ''}</td>
             <td>${o.user_id ? esc(custName(o.user_id)) : '<span class="pill info">زائر</span>'}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
             <td class="num">${money((o.subtotal != null && o.subtotal !== '') ? o.subtotal : (o.est_price != null ? o.est_price : 0))}</td><td class="num">${money(o.shipping_amount)}</td><td class="nowrap">${dt(o.created_at)}</td>
             <td class="row-actions"><button class="btn sm" data-o="${esc(o.id)}">فتح</button></td></tr>`).join('') + '</tbody></table>' +
@@ -64,8 +64,17 @@ VIEWS.orders = {
     $('#ostatus').onchange = () => { status = $('#ostatus').value; page = 0; load(); };
     $('#oq').oninput = () => { clearTimeout(window.__oqT); window.__oqT = setTimeout(() => { q = $('#oq').value.trim(); page = 0; load(); }, 350); };
     $('#onew').onclick = () => orderCreate();
-    $('#oreload').onclick = () => load();
+    /* عدّاد الحملات: كل حملة بعدد عملائها وطلباتها (من admin_src_stats) */
+    async function loadCamps(){
+      try{
+        const rows = await rpc('admin_src_stats') || [];
+        const el = document.getElementById('camps'); if(!el) return;
+        el.innerHTML = rows.length ? rows.map(c => `<span class="pill" style="margin-inline-end:6px">${esc(c.campaign)} · ${c.customers} عميل · ${c.orders} طلب</span>`).join('') : '<span class="muted" style="font-size:12px">مفيش حملات مسجلة بعد</span>';
+      }catch(e){}
+    }
+    $('#oreload').onclick = () => { load(); loadCamps(); };
     load();
+    loadCamps();
     /* أسماء العملاء تتحمّل في الخلفية، وأول ما توصل نعيد رسم الجدول بالأسماء */
     if (!CUST.ok) loadCustomers().then(() => { if (box.querySelector('table')) load(); });
   }
@@ -136,6 +145,7 @@ async function orderOpen(id) {
         <div class="field"><label>العميل</label><div><b>${o.user_id ? esc(custName(o.user_id)) : '<span class="pill info">زائر</span> ' + esc(o.customer_name || 'بدون اسم')}</b></div></div>
         <div class="field"><label>تاريخ الطلب</label><div>${dt(o.created_at)}</div></div>
         <div class="field"><label>الحالة</label><div id="curStatus">${stPill(o.status)}</div></div>
+        <div class="field"><label>المصدر</label><div id="srcLine" style="font-size:12.5px;line-height:1.8">${esc(o.src_line || ('حملة: ' + (o.src_campaign || 'مباشر')))}</div></div>
       </div>
       ${contactBlock}${waBlock}
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
