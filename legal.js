@@ -3,6 +3,8 @@
 VIEWS.legal = {
   title: 'السياسة والأحكام',
   async render(el) {
+    /* الكتابة على الجدول مسموحة للمالك بس (RLS على legal_docs) — غير المالك بيقرأ بس */
+    const isOwner = (typeof S !== 'undefined' && S.role === 'owner');
     el.innerHTML = `<div class="panel"><div class="bar"><b>السياسة والأحكام</b><div class="sp"></div>
         <button class="btn sm" id="lgReload">تحديث</button></div>
       <div class="muted" style="font-size:12px;margin-top:4px">النص اللي هنا هو اللي بيظهر على الموقع في صفحتي
@@ -13,8 +15,6 @@ VIEWS.legal = {
       <div id="lgList" style="margin-top:12px" class="muted">جارٍ التحميل…</div></div>`;
     const box = el.querySelector('#lgList');
     const NAMES = { privacy: 'سياسة الخصوصية', terms: 'الشروط والأحكام' };
-    /* الكتابة على الجدول مسموحة للمالك بس (RLS على legal_docs) — غير المالك بيقرأ بس */
-    const isOwner = (typeof S !== 'undefined' && S.role === 'owner');
     async function load() {
       box.innerHTML = '<div class="muted">جارٍ التحميل…</div>';
       let rows = [];
