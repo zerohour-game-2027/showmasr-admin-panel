@@ -19,7 +19,10 @@ const WEB_ITEMS = [
   { id: 'ads', t: 'الإعلانات', s: 'بانرات الموقع والتطبيق', perm: 'products_edit', color: 'pink' },
   { id: 'platforms', t: 'المنصات', s: 'منصات التواصل الظاهرة', perm: 'products_edit', color: 'grey' },
   { id: 'errors', t: 'أخطاء العملاء', s: 'أخطاء ظهرت للعملاء على الموقع', perm: 'orders_view', color: 'pink' },
-  { id: 'pwrequests', t: 'استعادة كلمة السر', s: 'عملاء طلبوا استعادة من الموقع', perm: 'customers_reset_pw', color: 'gold' }
+  { id: 'pwrequests', t: 'استعادة كلمة السر', s: 'عملاء طلبوا استعادة من الموقع', perm: 'customers_reset_pw', color: 'gold' },
+  { id: 'adreq', t: 'طلبات الإعلانات', s: 'طلبات إعلانات جاية من الموقع', perm: 'orders_view', color: 'gold' },
+  { id: 'custom', t: 'المقاس المخصوص', s: 'طلبات مقاس مخصوص بتصميم وموك أب', perm: 'orders_view', color: 'warm' },
+  { id: 'legal', t: 'السياسة والأحكام', s: 'نص الخصوصية والشروط اللي على الموقع', perm: 'settings_edit', color: 'grey' }
 ];
 
 VIEWS.more = {
@@ -57,6 +60,9 @@ function icoFor(id) {
     reports: `<svg viewBox="0 0 24 24" ${s}><path d="M4 19V5M4 19h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg>`,
     ads: `<svg viewBox="0 0 24 24" ${s}><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M8 11h5M8 14.5h8"/></svg>`,
     platforms: `<svg viewBox="0 0 24 24" ${s}><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 2.5 14.1 0 17M12 3.5c-2.5 2.4-2.5 14.1 0 17"/></svg>`,
+    adreq: `<svg viewBox="0 0 24 24" ${s}><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7 9h6M7 13h10M7 16.5h7"/><path d="M15.5 8.2h2.5"/></svg>`,
+    custom: `<svg viewBox="0 0 24 24" ${s}><path d="M4 19.5 8.5 15l3 3 4-4.5 4 3.5"/><path d="M4 4.5h16v15H4z"/><path d="M14.5 9.5l1.5 1.5 3-3"/></svg>`,
+    legal: `<svg viewBox="0 0 24 24" ${s}><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.8V8h4.4"/><path d="M9 12.5h7M9 16h5"/></svg>`,
     sitegate: `<svg viewBox="0 0 24 24" ${s}><path d="M5 20.2V4.4a1 1 0 0 1 1-1h8.5a1 1 0 0 1 1 1v15.8"/><path d="M3.6 20.2h16.8"/><circle cx="12.6" cy="12" r="1.1"/><path d="M18 11.4a3.4 3.4 0 0 1 0 4.8"/></svg>`
   };
   return map[id] || '';
