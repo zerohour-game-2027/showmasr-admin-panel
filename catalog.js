@@ -8,7 +8,7 @@ async function loadTaxonomy(force) {
   ]);
   CATS.list = c || []; CATS.groups = g || [];
 }
-const imgUrl = (f) => f ? BUCKET_IMAGES + encodeURIComponent(f) : null;
+const imgUrl = (f) => !f ? null : (/^https?:\/\//i.test(String(f)) ? String(f) : BUCKET_IMAGES + encodeURIComponent(f));
 function priceOf(p) {
   let v = null;
   (p.product_materials || []).filter(m => m.active !== false).forEach(m => {
