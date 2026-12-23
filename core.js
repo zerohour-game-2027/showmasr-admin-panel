@@ -276,7 +276,8 @@ function route() {
   fresh.className = 'content'; fresh.id = 'content';
   fresh.innerHTML = '<div class="empty">جاري التحميل…</div>';
   if (old && old.parentNode) old.replaceWith(fresh); else $('#main').appendChild(fresh);
-  view.render(fresh).catch(e => showErr(fresh, e));
+  /* أي شاشة بتعمل render متزامن بترجع undefined — Promise.resolve بتخلي .catch يشتغل مع الاتنين */
+  Promise.resolve(view.render(fresh)).catch(e => showErr(fresh, e));
 }
 function showErr(el, e) {
   el.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e && e.message ? e.message : e)}
