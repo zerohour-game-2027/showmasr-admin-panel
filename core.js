@@ -260,6 +260,8 @@ const VIEWS = {};
 function route() {
   if (window.__pageTimer) { clearInterval(window.__pageTimer); window.__pageTimer = null; }
   window.__supportLive = null; window.__threadLive = null;
+  /* أي مودال طلب/تأكيد مفتوح يتقفل مع تغيير الصفحة — كان بيفضل فوق الصفحة الجديدة ويغطيها */
+  try { const mr = $('#modalRoot'); if (mr) mr.querySelectorAll('.modal-bg').forEach(function (m) { m.remove(); }); } catch (e) {}
   const h = (location.hash || '#/dashboard').replace(/^#\//, '');
   const [page, qs] = h.split('?');
   const id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
