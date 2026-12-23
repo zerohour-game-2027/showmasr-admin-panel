@@ -9,9 +9,12 @@ VIEWS.legal = {
         <a href="https://showmasr.com/privacy.html" target="_blank" rel="noopener">الخصوصية</a> و
         <a href="https://showmasr.com/terms.html" target="_blank" rel="noopener">الشروط والأحكام</a>.
         التعديل بيظهر على الموقع فورًا بعد الحفظ.</div>
+      ${isOwner ? '' : '<div class="muted" style="font-size:12px;margin-top:6px;color:#a15c00">التعديل والحفظ للمالك بس — هنا بتقرأ النص اللي على الموقع زي ما هو.</div>'}
       <div id="lgList" style="margin-top:12px" class="muted">جارٍ التحميل…</div></div>`;
     const box = el.querySelector('#lgList');
     const NAMES = { privacy: 'سياسة الخصوصية', terms: 'الشروط والأحكام' };
+    /* الكتابة على الجدول مسموحة للمالك بس (RLS على legal_docs) — غير المالك بيقرأ بس */
+    const isOwner = (typeof S !== 'undefined' && S.role === 'owner');
     async function load() {
       box.innerHTML = '<div class="muted">جارٍ التحميل…</div>';
       let rows = [];
@@ -26,11 +29,11 @@ VIEWS.legal = {
           <div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <b>${esc(NAMES[r.id] || r.id)}</b><span class="sp" style="flex:1"></span>
             <span class="muted" style="font-size:11.5px">آخر تعديل: ${esc(dt(r.updated_at))}</span>
-            <button class="btn sm" data-save="${esc(r.id)}">حفظ</button></div>
+            ${isOwner ? `<button class="btn sm" data-save="${esc(r.id)}">حفظ</button>` : ''}</div>
           <label class="muted" style="font-size:11.5px;display:block;margin-top:10px">العنوان</label>
-          <input data-title="${esc(r.id)}" value="${esc(r.title || '')}" style="width:100%">
+          <input data-title="${esc(r.id)}" value="${esc(r.title || '')}" style="width:100%"${isOwner ? '' : ' readonly'}>
           <label class="muted" style="font-size:11.5px;display:block;margin-top:8px">النص</label>
-          <textarea data-body="${esc(r.id)}" rows="18" style="width:100%;font-family:inherit;line-height:1.9">${esc(r.body || '')}</textarea>
+          <textarea data-body="${esc(r.id)}" rows="18" style="width:100%;font-family:inherit;line-height:1.9"${isOwner ? '' : ' readonly'}>${esc(r.body || '')}</textarea>
         </div>`).join('');
       box.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
         const id = b.getAttribute('data-save');
@@ -42,7 +45,7 @@ VIEWS.legal = {
           const r = await api('/rest/v1/legal_docs?id=eq.' + encodeURIComponent(id), {
             method: 'PATCH', body: { title: t, body: bd, updated_at: new Date().toISOString() }
           });
-          if (!Array.isArray(r) || !r.length) throw new Error('مفيش صف اتغير — يمكن مفيش صلاحية');
+          if (!Array.isArray(r) || !r.length) throw new Error('مفيش صف اتغير — الحفظ للمالك بس، أو السجل مش موجود');
           b.textContent = 'اتحفظ ✓';
           setTimeout(() => { b.textContent = 'حفظ'; b.disabled = false; }, 1800);
         } catch (e) { b.disabled = false; b.textContent = 'حفظ'; alert(e.message || 'مش قادر أحفظ'); }
