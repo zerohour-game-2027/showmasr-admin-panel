@@ -411,7 +411,7 @@ VIEWS.support = {
           rows.map(t => {
             const unread = t.unread != null ? t.unread : (t.unread_admin != null ? t.unread_admin : 0);
             const who = t.name || t.customer_name || custName(t.user_id);
-            const sub = [t.username, t.phone || t.customer_no].filter(Boolean).join(' · ');
+            const sub = [t.no ? ('#' + t.no) : '', t.username, t.phone].filter(Boolean).join(' · ');
             const last = t.last_body || t.last_message || '';
             return `<tr><td><b>${esc(who)}</b><div class="muted mono">${esc(sub)}</div></td>
               <td>${esc(kindLabel(t.kind || _kinds[t.id] || ''))}</td>
