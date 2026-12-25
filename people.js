@@ -87,11 +87,18 @@ VIEWS.customers = {
 
     async function load() {
       const box = $('#cBody');
-      box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+      /* كاش سريع: الصفحة تفتح بالبيانات المحفوظة فورًا، وبعدين تتحدّث في الخلفية */
+      let painted = false;
+      try {
+        const cached = JSON.parse(sessionStorage.getItem('sm_pcache:customers') || 'null');
+        if (cached && cached.length) { CUSTS = cached; draw(); painted = true; }
+      } catch (e) { }
+      if (!painted) box.innerHTML = '<div class="empty">جاري التحميل…</div>';
       try {
         CUSTS = await rpc('admin_list_customers', {}) || [];
+        try { sessionStorage.setItem('sm_pcache:customers', JSON.stringify(CUSTS)); } catch (e) { }
         draw();
-      } catch (e) { box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
+      } catch (e) { if (!painted) box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
     }
     function draw() {
       const q = ($('#cQ').value || '').trim().toLowerCase();
@@ -139,7 +146,10 @@ VIEWS.customers = {
           await rpc('admin_update_customer_v2', { p_user: uid, p_name: name, p_username: username, p_phone: phone, p_email: email });
           toast('تم حفظ بيانات العميل ✓', 'ok');
           m.close();
-          if (typeof load === 'function') { try { await load(); } catch (e) {} }
+          /* الصف بيتحدّث في الجدول فورًا من غير reload، والتحديث الكامل بيجري في الخلفية */
+          const row = CUSTS.find(x => String(x.id || x.user_id) === String(uid));
+          if (row) { row.name = name; row.username = username; row.phone = phone; row.email = email; draw(); }
+          if (typeof load === 'function') { try { load(); } catch (e) { } }
         } catch (e) {
           const t = String((e && (e.raw || e.message)) || e || '') + ' | ' + String((e && e.message) || '');
           let ar = 'حصلت مشكلة — جرّب تاني';
