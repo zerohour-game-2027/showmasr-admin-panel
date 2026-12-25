@@ -537,7 +537,7 @@ async function supportOpen(userId, sessionId, whoName) {
       const body = ta.value.trim();
       if (!body) { toast('اكتب الرد الأول'); return; }
       try {
-        const payload = { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false };
+        const payload = { user_id: userId, sender: 'admin', body: body, session_id: sessionId || null, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false, source: 'site' };
         if (HAS_REPLY_LANG) payload.reply_lang = targetLang || 'ar';
         /* بنستقبل الصف اللي اتكتب ونضيفه في نفس اللحظة، من غير ما نعيد رسم المحادثة كلها */
         const made = await api('/rest/v1/support_messages', { method: 'POST', prefer: 'return=representation', body: payload });
