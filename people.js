@@ -185,6 +185,21 @@ VIEWS.customers = {
         const h4 = m.body.querySelector('h4');
         if (h4) m.body.insertBefore(eb, h4); else m.body.appendChild(eb);
       }
+      if (can('customers_edit')) {
+        const db = document.createElement('button');
+        db.className = 'btn'; db.textContent = 'حذف الحساب';
+        db.style.cssText = 'margin-top:12px;margin-inline-start:8px;color:#b42318;border-color:#fda29b';
+        db.onclick = () => confirmBox('حذف حساب «' + (c.name || c.username || uid) + '» نهائيًا؟ بيتشال من auth ومن بيانات الحساب، والطلبات بتفضل زي ما هي.', async () => {
+          try {
+            await api('/rest/v1/rpc/admin_delete_customer_strict', { method: 'POST', body: { p_user_id: uid } });
+            toast('اتحذف الحساب', 'ok');
+            try { if (typeof m.close === 'function') m.close(); } catch (e) {}
+            load();
+          } catch (e) { toast('الحذف فشل: ' + (e.message || e), 'bad'); }
+        });
+        const h4b = m.body.querySelector('h4');
+        if (h4b) m.body.insertBefore(db, h4b); else m.body.appendChild(db);
+      }
       const box = m.body.querySelector('#ccOrders');
       if (!can('orders_view')) { box.innerHTML = '<div class="empty">محتاج صلاحية عرض الطلبات</div>'; return; }
       try {
