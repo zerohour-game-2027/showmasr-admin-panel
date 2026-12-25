@@ -69,7 +69,7 @@ Deno.serve(async () => {
             token: t.token,
             notification: { title: String(r.title), body: String(r.body ?? "") },
             data,
-            android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "sm_default", icon: "ic_stat_showmasr", color: "#FF6D00", default_vibrate_timings: true, notification_count: nc } },
+            android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "sm_default", icon: "ic_stat_showmasr", color: "#FF6D00", image: "https://showmasr.com/img/notif-icon.png", default_vibrate_timings: true, notification_count: nc } },
           } }),
         });
         lastStatus = res.status;
