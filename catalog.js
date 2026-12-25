@@ -135,8 +135,22 @@ function drawBulkBar(box, q, rows) {
     if (!cat) return;
     apply({ cat: cat, group_id: null }, 'اتنقلوا لقسم ' + cat);
   };
-  el.querySelector('[data-bulk="wm"]').onclick = () => apply({ watermark: true, watermark_mode: 'auto' }, 'العلامة اتشغلت');
-  el.querySelector('[data-bulk="wmoff"]').onclick = () => apply({ watermark: false, watermark_mode: 'off' }, 'العلامة اتقفلت');
+  el.querySelector('[data-bulk="wm"]').onclick = async () => {
+    const ids = Array.from(PSTATE.sel);
+    if (!ids.length) return;
+    if (!confirm('هيتعمل علامة مائية على صور ' + ids.length + ' منتج بالشبكة المدوّرة زي المرجع. العملية بتاخد وقت على قد عدد الصور. تكمل؟')) return;
+    el.querySelectorAll('button').forEach(b => b.disabled = true);
+    await wmApplyTo(ids, 'auto');
+    PSTATE.sel.clear(); drawFolders(box, q);
+  };
+  el.querySelector('[data-bulk="wmoff"]').onclick = async () => {
+    const ids = Array.from(PSTATE.sel);
+    if (!ids.length) return;
+    if (!confirm('هيتمسح تأثير العلامة من صور ' + ids.length + ' منتج (بيرجع للنسخة النضيفة من images_clean). تكمل؟')) return;
+    el.querySelectorAll('button').forEach(b => b.disabled = true);
+    await wmApplyTo(ids, 'off');
+    PSTATE.sel.clear(); drawFolders(box, q);
+  };
   el.querySelector('[data-bulk="price"]').onclick = () => {
     const v = prompt('السعر الأساسي الجديد للمنتجات المحددة (رقم بالجنيه):');
     if (v === null) return;
@@ -144,6 +158,51 @@ function drawBulkBar(box, q, rows) {
     if (!isFinite(num) || num < 0) { toast('سعر غير صالح', 'bad'); return; }
     apply({ base: num }, 'السعر الأساسي بقى ' + num + ' ج.م');
   };
+}
+
+/* ---- إعادة رسم العلامة المائية على صور منتجات موجودة (زي «علامة مائية على كل صور المنتجات» في المرجع) ---- */
+function wmPublic(name){
+  return SB + '/storage/v1/object/public/product-images/' + String(name || '').split('/').map(encodeURIComponent).join('/');
+}
+async function wmUpload(path, blob){
+  const r = await fetch(SB + '/storage/v1/object/product-images/' + String(path).split('/').map(encodeURIComponent).join('/'), {
+    method: 'POST',
+    headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
+    body: blob
+  });
+  if (!r.ok) throw new Error((await r.text()).slice(0, 140));
+}
+async function wmApplyTo(ids, mode){
+  let done = 0, imgs = 0, fail = 0;
+  for (const id of ids) {
+    try {
+      const rows = await api('/rest/v1/products?select=id,images,images_clean&id=eq.' + encodeURIComponent(id));
+      const p = rows && rows[0]; if (!p) continue;
+      const cur = Array.isArray(p.images) ? p.images.filter(Boolean) : [];
+      const clean = Array.isArray(p.images_clean) ? p.images_clean : [];
+      if (!cur.length) continue;
+      const outImg = [], outClean = [];
+      for (let i = 0; i < cur.length; i++) {
+        const rawSrc = clean[i] || cur[i];
+        const src = /^https?:/i.test(String(rawSrc || '')) ? rawSrc : wmPublic(rawSrc);
+        const out = await smRenderUrl(src, 1200, 0.72, mode === 'off' ? 'auto' : mode);
+        const nm = Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.jpg';
+        const mPath = 'products/' + id + '/' + nm, cPath = 'originals/products/' + id + '/' + nm;
+        await wmUpload(mPath, mode === 'off' ? out.clean : out.marked);
+        await wmUpload(cPath, out.clean);
+        outImg.push(mPath); outClean.push(cPath);
+      }
+      await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: { images: outImg, images_clean: outClean, watermark: mode !== 'off', watermark_mode: mode },
+        prefer: 'return=minimal'
+      });
+      done++; imgs += outImg.length;
+      toast('العلامة: ' + done + '/' + ids.length + ' منتج', 'ok');
+    } catch (e) { fail++; }
+  }
+  toast('خلص: ' + imgs + ' صورة في ' + done + ' منتج' + (fail ? (' · ' + fail + ' فشل') : ''), fail ? 'bad' : 'ok');
+  return { done, imgs, fail };
 }
 
 /* نفس تقسيم لوحة التطبيق: فولدر لكل قسم، والمنتجات جواه، و«+ منتج في <القسم>» تحت */

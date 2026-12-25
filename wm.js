@@ -92,3 +92,35 @@ function smProcess(file,max,q,mode){
     });
   });
 }
+
+/* نفس الرسم بس من لينك صورة موجودة — لإعادة معالجة صور المنتجات القديمة */
+function smRenderUrl(src,max,q,mode){
+  max=max||1200; q=q||0.72;
+  SM_WM_MODE=(mode==='dark'||mode==='light')?mode:'auto';
+  return smWmLoad().then(function(){
+    return new Promise(function(res,rej){
+      var img=new Image();
+      img.crossOrigin='anonymous';
+      img.onload=function(){
+        try{
+          var w=img.naturalWidth, h=img.naturalHeight;
+          if(w>max||h>max){ var k=Math.min(max/w,max/h); w=Math.round(w*k); h=Math.round(h*k); }
+          function render(mark){
+            return new Promise(function(r2){
+              var c=document.createElement('canvas'); c.width=w; c.height=h;
+              var x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h);
+              if(mark) smWmDraw(x,w,h);
+              c.toBlob(function(b){ r2(b); },'image/jpeg',q);
+            });
+          }
+          Promise.all([render(false),render(true)]).then(function(bs){
+            if(!bs[1]){ rej(new Error('blob')); return; }
+            res({clean:bs[0],marked:bs[1],w:w,h:h});
+          });
+        }catch(e){ rej(e); }
+      };
+      img.onerror=function(){ rej(new Error('img')); };
+      img.src=src;
+    });
+  });
+}
