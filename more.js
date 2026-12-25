@@ -1,28 +1,31 @@
 /* ShowMasr admin panel — «الإدارة»: نفس ركن الإدارة في لوحة التطبيق
    نفس الأقسام، نفس الترتيب، نفس الأيقونات ونفس ألوان الأيقونات. */
+/* ترتيب «الإدارة» مطابق للمرجع القديم (admin/index.html → شاشة more) بالحرف:
+   نفس العناصر، نفس الترتيب، نفس ألوان الأيقونات. أي عنصر عندنا ومش في المرجع بيتحط في الآخر. */
 const MORE_ITEMS = [
-  { id: 'customers', t: 'العملاء', s: 'بيانات العملاء، الحظر، الطلبات المعلقة', perm: 'customers_view', color: 'blue' },
-  { id: 'support', t: 'طلبات الدعم', s: 'رسائل العملاء والرد عليها', perm: 'support_reply', color: 'pink', badge: 'support' },
-  { id: 'ratings', t: 'التقييمات', s: 'تقييم العملاء لخدمة الدعم', perm: 'support_reply', color: 'gold' },
-  { id: 'prevs', t: 'تقييمات المنتجات', s: 'حذف أو إخفاء أو إضافة تقييم', perm: 'products_edit', color: 'navy' },
-  { id: 'audit', t: 'سجل العمليات', s: 'مين عمل إيه ومتى (للمالك)', perm: null, color: 'warm', ownerOnly: true },
-  { id: 'sources', t: 'من أين جاء العملاء', s: 'دعوة، صديق، فيسبوك، جوجل وعدد كل واحد', perm: 'customers_view', color: 'gold' },
-  { id: 'settings', t: 'إعدادات المتجر', s: 'الرقم، العنوان، حالة المتجر', perm: 'settings_edit', color: 'grey' },
-  { id: 'sitegate', t: 'مين يفتح الموقع', s: 'السماح لعملاء معيّنين وقت الصيانة', perm: 'customers_view', color: 'navy' },
-  { id: 'staff', t: 'الموظفون والصلاحيات', s: 'أدوار وصلاحيات محدودة', perm: 'staff_manage', color: 'green' }
+  { id: 'errors',    t: 'أخطاء العملاء',        s: 'أعطال التطبيق والموقع',                        perm: 'orders_view',   color: 'pink' },
+  { id: 'customers', t: 'العملاء',              s: 'بيانات العملاء، الحظر، الطلبات المعلقة',       perm: 'customers_view', color: 'blue' },
+  { id: 'adreq',     t: 'طلبات الإعلانات',      s: 'بنر · رول أب · طباعة إعلانية · حملة',           perm: 'orders_view',   color: 'warm' },
+  { id: 'custom',    t: 'طلبات مقاس مخصوص',     s: 'طلبات الفورمه — المقاس والتصميم والملفات',     perm: 'orders_view',   color: 'warm' },
+  { id: 'support',   t: 'طلبات الدعم',          s: 'رسائل العملاء والرد عليها',                    perm: 'support_reply', color: 'pink', badge: 'support' },
+  { id: 'ratings',   t: 'التقييمات',            s: 'تقييم العملاء لخدمة الدعم',                    perm: 'support_reply', color: 'gold' },
+  { id: 'prevs',     t: 'تقييمات المنتجات',     s: 'حذف أو إخفاء أو إضافة تقييم',                  perm: 'products_edit', color: 'navy' },
+  { id: 'legal',     t: 'السياسة والأحكام',     s: 'تعديل نص السياسة والشروط (للمالك)',            perm: 'settings_edit', color: 'navy' },
+  { id: 'audit',     t: 'سجل العمليات',         s: 'مين عمل إيه ومتى (للمالك)',                    perm: null, color: 'warm', ownerOnly: true },
+  { id: 'sources',   t: 'من أين جاء العملاء',   s: 'دعوة، صديق، فيسبوك، جوجل وعدد كل واحد',       perm: 'customers_view', color: 'gold' },
+  { id: 'settings',  t: 'إعدادات المتجر',       s: 'الرقم، العنوان، حالة المتجر',                  perm: 'settings_edit', color: 'grey' },
+  { id: 'staff',     t: 'الموظفون والصلاحيات',  s: 'أدوار وصلاحيات محدودة',                        perm: 'staff_manage',  color: 'green' }
 ];
 
-/* زيادة في الويب بس — مش موجودة في لوحة التطبيق */
+/* زيادة عندنا ومش في المرجع — بعد عناصر المرجع، مش بدلها */
 const WEB_ITEMS = [
-  { id: 'posts', t: 'المقالات', s: 'المدونة — كتابة ونشر وإعادة بناء الموقع', perm: 'posts_manage', color: 'warm' },
-  { id: 'reports', t: 'التقارير', s: 'أرقام المتجر والطلبات', perm: 'orders_view', color: 'blue' },
-  { id: 'ads', t: 'الإعلانات', s: 'بانرات الموقع والتطبيق', perm: 'products_edit', color: 'pink' },
-  { id: 'platforms', t: 'المنصات', s: 'منصات التواصل الظاهرة', perm: 'products_edit', color: 'grey' },
-  { id: 'errors', t: 'أخطاء العملاء', s: 'أخطاء ظهرت للعملاء على الموقع', perm: 'orders_view', color: 'pink' },
-  { id: 'pwrequests', t: 'استعادة كلمة السر', s: 'عملاء طلبوا استعادة من الموقع', perm: 'customers_reset_pw', color: 'gold' },
-  { id: 'adreq', t: 'طلبات الإعلانات', s: 'طلبات إعلانات جاية من الموقع', perm: 'orders_view', color: 'gold' },
-  { id: 'custom', t: 'المقاس المخصوص', s: 'طلبات مقاس مخصوص بتصميم وموك أب', perm: 'orders_view', color: 'warm' },
-  { id: 'legal', t: 'السياسة والأحكام', s: 'نص الخصوصية والشروط اللي على الموقع', perm: 'settings_edit', color: 'grey' }
+  { id: 'sitegate',   t: 'مين يفتح الموقع',      s: 'السماح لعملاء معيّنين وقت الصيانة',            perm: 'customers_view', color: 'navy' },
+  { id: 'posts',      t: 'المقالات',             s: 'المدونة — كتابة ونشر وإعادة بناء الموقع',      perm: 'posts_manage',   color: 'warm' },
+  { id: 'reports',    t: 'التقارير',             s: 'أرقام المتجر والطلبات',                        perm: 'orders_view',    color: 'blue' },
+  { id: 'platforms',  t: 'المنصات',              s: 'منصات التواصل الظاهرة',                        perm: 'products_edit',  color: 'grey' },
+  { id: 'pwrequests', t: 'استعادة كلمة السر',    s: 'عملاء طلبوا استعادة من الموقع',                perm: 'customers_reset_pw', color: 'gold' },
+  { id: 'ads',        t: 'الإعلانات',            s: 'بانرات الموقع والتطبيق',                       perm: 'products_edit',  color: 'pink' },
+  { id: 'logout',     t: 'تسجيل خروج',           s: '',                                             perm: null, color: 'red' }
 ];
 
 VIEWS.more = {
@@ -31,13 +34,17 @@ VIEWS.more = {
     const ok = (i) => (!i.perm || can(i.perm)) && (!i.ownerOnly || S.role === 'owner');
     const items = MORE_ITEMS.filter(ok);
     const extra = WEB_ITEMS.filter(ok);
-    const row = (i) => `<a class="mrow" href="#/${i.id}">
+    const row = (i) => (i.id === 'logout')
+      ? `<a class="mrow" href="#" onclick="try{doLogout()}catch(e){};return false;">
+        <span class="mic" style="background:#FDECEC;color:#C0390F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5h3.4a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H15"/><path d="M10 8.5 6.5 12 10 15.5"/><path d="M6.5 12H15"/></svg></span>
+        <span class="mmain"><span class="mt">${esc(i.t)}</span></span><span class="mch">›</span></a>`
+      : `<a class="mrow" href="#/${i.id}">
         <span class="mic" data-c="${esc(i.color || 'blue')}">${icoFor(i.id)}</span>
         <span class="mmain"><span class="mt">${esc(i.t)}${i.badge === 'support' && SUPPORT_UNREAD ? ` <span class="pill bad">${SUPPORT_UNREAD}</span>` : ''}</span>
         <span class="ms">${esc(i.s)}</span></span>
         <span class="mch">›</span></a>`;
     el.innerHTML = `<div class="panel"><div class="bar"><b>الإدارة</b><div class="sp"></div>
-        <span class="muted" style="font-size:12px">نفس أقسام لوحة التطبيق وبنفس الترتيب</span></div>
+        <span class="muted" style="font-size:12px">نفس ترتيب وألوان شاشة «الإدارة» في المرجع</span></div>
       <div class="mgrid">${items.map(row).join('')}</div>
       ${extra.length ? `<div class="sec-div"><span>أدوات الويب</span></div><div class="mgrid">${extra.map(row).join('')}</div>` : ''}
     </div>`;
