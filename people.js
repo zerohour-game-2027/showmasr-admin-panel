@@ -78,6 +78,7 @@ VIEWS.customers = {
         <div class="sp"></div>
         <input id="cQ" placeholder="بحث بالاسم أو الموبايل أو الإيميل" style="max-width:260px">
         <button class="btn sm" id="cReload">تحديث</button>
+        <button class="btn sm" id="cPhoneReq">طلبات تغيير الموبايل</button>
         <button class="btn sm primary" id="cExport">تصدير CSV</button>
       </div>
       ${hasContact ? '' : `<div class="err-box" style="margin:0 0 10px">بيانات التواصل (موبايل/إيميل) مخفية عن حسابك — محتاج صلاحية «بيانات تواصل العملاء». التصدير بموبايلات فاضية مش هيفيد.</div>`}
@@ -213,6 +214,35 @@ VIEWS.customers = {
       } catch (e) { box.innerHTML = `<div class="err-box">${esc(e.message || e)}</div>`; }
     }
 
+    /* طلبات تغيير الموبايل: العميل بيطلب من الموقع/التطبيق، والموافقة هنا بتغيّر الرقم فعليًا */
+    const phoneReqModal = async () => {
+      const m = modal({ title: 'طلبات تغيير الموبايل', wide: true });
+      m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
+      const paint = async () => {
+        try {
+          const rows = await rpc('admin_list_phone_requests', {}) || [];
+          if (!rows.length) { m.body.innerHTML = '<div class="empty">مفيش طلبات معلّقة</div>'; return; }
+          m.body.innerHTML = `<table><thead><tr><th>العميل</th><th>الرقم الحالي</th><th>الرقم الجديد</th><th>التاريخ</th><th></th></tr></thead><tbody>` +
+            rows.map(r => `<tr><td>${esc(r.name || r.username || '—')}</td>
+              <td class="mono">${esc(r.old_phone || '—')}</td>
+              <td class="mono"><b>${esc(r.new_phone || '')}</b></td>
+              <td class="nowrap">${dt(r.created_at)}</td>
+              <td class="nowrap"><button class="btn sm primary" data-ok="${esc(r.id)}">موافقة</button>
+              <button class="btn sm" data-no="${esc(r.id)}" style="color:#b42318;border-color:#fda29b">رفض</button></td></tr>`).join('') + '</tbody></table>';
+          m.body.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => decide(b.getAttribute('data-ok'), true));
+          m.body.querySelectorAll('[data-no]').forEach(b => b.onclick = () => decide(b.getAttribute('data-no'), false));
+        } catch (e) { m.body.innerHTML = `<div class="err-box">${esc(e.message || e)}</div>`; }
+      };
+      const decide = async (rid, approve) => {
+        try {
+          await rpc('admin_decide_phone_request', { p_id: rid, p_approve: approve });
+          toast(approve ? 'اتغيّر رقم العميل' : 'اترفض الطلب', 'ok');
+          await paint(); await load();
+        } catch (e) { toast('فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+      };
+      await paint();
+    };
+    $('#cPhoneReq').onclick = phoneReqModal;
     $('#cQ').oninput = draw;
     $('#cReload').onclick = load;
     $('#cExport').onclick = () => {
