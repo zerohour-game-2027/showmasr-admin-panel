@@ -232,7 +232,14 @@ async function orderOpen(id) {
         const rows = await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=representation' });
         const row = Array.isArray(rows) ? rows[0] : rows;
         if (!row || !row.status) throw Object.assign(new Error('معندكش صلاحية تغيير حالة الطلب'), { status: 403 });
-        $('#curStatus').innerHTML = stPill(row.status); toast('اتحدثت الحالة', 'ok'); await reopen();
+        $('#curStatus').innerHTML = stPill(row.status);
+        /* حدّث صف الطلب في الجدول فورًا — من غير ما نستنى reload */
+        try {
+          const btn = document.querySelector('[data-o="' + String(id).replace(/"/g, '') + '"]');
+          const tr = btn && btn.closest ? btn.closest('tr') : null;
+          if (tr) { const tds = tr.querySelectorAll('td'); if (tds && tds[2]) tds[2].innerHTML = stPill(row.status); }
+        } catch (e) {}
+        toast('اتحدثت الحالة', 'ok'); await reopen();
         if (row.status !== o.status) { await audit('order_status', (STATUS[o.status] || o.status || '—') + ' ← ' + (STATUS[row.status] || row.status)); o.status = row.status; }
       } catch (e) {
         toast(e && e.status === 403 ? 'معندكش صلاحية تغيير حالة الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحدّث الحالة')), 'bad');
