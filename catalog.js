@@ -109,6 +109,8 @@ function drawBulkBar(box, q, rows) {
     <select id="bulkcat" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px">${cats}</select>
     <button class="btn sm" data-bulk="move">نقل للقسم</button>
     <button class="btn sm" data-bulk="price">تعديل السعر الأساسي</button>
+    <button class="btn sm" data-bulk="wm">علامة مائية</button>
+    <button class="btn sm" data-bulk="wmoff">من غير علامة</button>
     <button class="btn sm" data-bulk="clear">إلغاء التحديد</button>
   </div>`;
   const apply = async (body, label) => {
@@ -133,6 +135,8 @@ function drawBulkBar(box, q, rows) {
     if (!cat) return;
     apply({ cat: cat, group_id: null }, 'اتنقلوا لقسم ' + cat);
   };
+  el.querySelector('[data-bulk="wm"]').onclick = () => apply({ watermark: true, watermark_mode: 'auto' }, 'العلامة اتشغلت');
+  el.querySelector('[data-bulk="wmoff"]').onclick = () => apply({ watermark: false, watermark_mode: 'off' }, 'العلامة اتقفلت');
   el.querySelector('[data-bulk="price"]').onclick = () => {
     const v = prompt('السعر الأساسي الجديد للمنتجات المحددة (رقم بالجنيه):');
     if (v === null) return;
@@ -408,6 +412,17 @@ async function productEditor(id, presetCat, presetParent) {
     </div>
   </div>
 
+  <div class="sect"><h4>العلامة المائية</h4>
+    <div class="muted" style="font-size:12px;margin:0 0 8px">زي المرجع: شبكة لوجو مدوّرة −٢٣°، ٧.٤٪ من الصورة، شفافية ٢٥٪. «تلقائي» بيختار اللون حسب إضاءة المكان.</div>
+    <div id="wmChips" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn sm wmchip" data-wm="auto">تلقائي</button>
+      <button type="button" class="btn sm wmchip" data-wm="dark">غامق</button>
+      <button type="button" class="btn sm wmchip" data-wm="light">فاتح</button>
+      <button type="button" class="btn sm wmchip" data-wm="off">مقفول</button>
+    </div>
+    <div class="muted" id="wmHint" style="font-size:12px;margin-top:6px"></div>
+  </div>
+
   <div class="sect"><h4>مواد/مقاسات المنتج (product_materials)</h4>
     <div id="matList"></div>
     <button class="btn sm" id="matAdd">+ مادة</button>
@@ -426,6 +441,14 @@ async function productEditor(id, presetCat, presetParent) {
 
   /* images */
   let imgs = Array.isArray(p.images) ? p.images.slice() : [];
+  let wmMode = (p.watermark_mode === 'dark' || p.watermark_mode === 'light') ? p.watermark_mode : (p.watermark === false ? 'off' : 'auto');
+  function paintWm() {
+    document.querySelectorAll('#wmChips .wmchip').forEach(b => b.classList.toggle('primary', b.getAttribute('data-wm') === wmMode));
+    const hint = $('#wmHint');
+    if (hint) hint.textContent = wmMode === 'off' ? 'الصور بتترفع من غير علامة، والأصل النضيف بيتحفظ في images_clean.' : 'الصور الجديدة بتترفع عليها العلامة، والأصل النضيف بيتحفظ في images_clean.';
+  }
+  document.querySelectorAll('#wmChips .wmchip').forEach(b => b.onclick = () => { wmMode = b.getAttribute('data-wm'); paintWm(); });
+  paintWm();
   function drawImgs() {
     $('#imgList').innerHTML = imgs.length ? imgs.map((f, i) => `<div class="imgrow"><img class="thumb" src="${imgUrl(f)}" alt=""><input value="${esc(f)}" data-i="${i}" class="imgIn"><button class="btn sm" data-up="${i}">↑</button><button class="btn sm" data-del="${i}">حذف</button></div>`).join('') : '<div class="muted" style="margin-bottom:8px">مفيش صور</div>';
     $('#imgList').querySelectorAll('.imgIn').forEach(inp => inp.onchange = () => { imgs[+inp.getAttribute('data-i')] = inp.value.trim(); drawImgs(); });
@@ -446,8 +469,9 @@ async function productEditor(id, presetCat, presetParent) {
         });
         if (!r.ok) throw new Error((await r.text()).slice(0, 160));
       };
-      const out = await smProcess(f, 1200, 0.72);
-      await up(name, out.clean); /* العلامة المائية بقت من السيرفر (watermark-bot) مش من المتصفح */
+      const out = await smProcess(f, 1200, 0.72, wmMode);
+      const shown = (wmMode === 'off') ? out.clean : (out.marked || out.clean);
+      await up(name, shown);
       up('originals/products/' + name, out.clean).catch(() => {});
       imgs.push(name); drawImgs(); toast('اترفعت — متنساش تحفظ', 'ok');
     } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
@@ -643,6 +667,8 @@ async function productEditor(id, presetCat, presetParent) {
         overlap_enabled: $('#f_overlapen').checked,
         custom_size_enabled: $('#f_custsize') ? $('#f_custsize').checked : true,
         images: imgs,
+        watermark: wmMode !== 'off',
+        watermark_mode: wmMode,
         youtube_url: $('#f_yt').value.trim() || null,
         video_caption: $('#f_ytcap').value.trim() || null
       };

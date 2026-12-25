@@ -18,27 +18,53 @@ function smWmLoad(){
   });
   return SM_WM_P;
 }
+/* هندسة المرجع (٢٢ ديسمبر): علامة ٧.٤٪ من أصغر ضلع، مسافة ٢٤.٤٪، شبكة مدوّرة −٢٣°، شفافية ٢٥٪.
+   اللون: أبيض فوق الأماكن الغامقة، واللوجو الأصلي فوق الأماكن الفاتحة — إلا لو المنتج متظبط غامق/فاتح. */
+var SM_WM_MODE='auto';
 function smWmDraw(ctx,W,H){
   if(!SM_WM_IMG) return;
-  var lw=Math.round(W*0.17);
-  var lh=Math.round(lw*(SM_WM_IMG.naturalHeight||512)/(SM_WM_IMG.naturalWidth||512));
-  var m=Math.round(W*0.025);
-  var x=Math.max(0,W-lw-m), y=Math.max(0,H-lh-m);
-  var lum=120;
   try{
-    var d=ctx.getImageData(x,y,lw,lh).data, s=0, n=0;
-    for(var i=0;i<d.length;i+=16){ s+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; n++; }
-    if(n) lum=s/n;
+    var mn=Math.min(W,H);
+    var size=Math.max(28,Math.round(mn*0.074));
+    var step=Math.max(60,Math.round(mn*0.244));
+    var ang=-23*Math.PI/180;
+    var ax=Math.cos(ang)*step, ay=-Math.sin(ang)*step;
+    var bx=Math.sin(ang)*step, by=Math.cos(ang)*step;
+    var lum=null;
+    try{ lum=ctx.getImageData(0,0,W,H).data; }catch(e){ lum=null; }
+    function lightAt(x,y){
+      if(!lum) return 0.5;
+      var i=((y*W)+x)*4; var r=lum[i],g=lum[i+1],b=lum[i+2];
+      return (0.299*r+0.587*g+0.114*b)/255;
+    }
+    var mode=SM_WM_MODE||'auto';
+    var n=Math.ceil((W+H)/step)+3;
+    ctx.save();
+    ctx.globalAlpha=0.25;
+    for(var i=-n;i<=n;i++){
+      for(var j=-n;j<=n;j++){
+        var cx=W/2+i*ax+j*bx, cy=H/2+i*ay+j*by;
+        if(cx<-step||cx>W+step||cy<-step||cy>H+step) continue;
+        var col=mode;
+        if(mode!=='dark'&&mode!=='light'){
+          var l=lightAt(Math.min(W-1,Math.max(0,Math.round(cx))),Math.min(H-1,Math.max(0,Math.round(cy))));
+          col=(l<0.5)?'light':'dark';
+        }
+        var mark=(col==='light'&&SM_WM_WHITE)?SM_WM_WHITE:SM_WM_IMG;
+        ctx.save();
+        ctx.translate(cx,cy);
+        ctx.rotate(ang);
+        ctx.drawImage(mark,-size/2,-size/2,size,size);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
   }catch(e){}
-  ctx.save();
-  ctx.globalAlpha=0.38;
-  if(lum<120 && SM_WM_WHITE) ctx.drawImage(SM_WM_WHITE,x,y,lw,lh);
-  else ctx.drawImage(SM_WM_IMG,x,y,lw,lh);
-  ctx.restore();
 }
 /* بيرجّع {clean, marked}: نسخة نضيفة (مصغّرة) ونسخة عليها العلامة */
-function smProcess(file,max,q){
+function smProcess(file,max,q,mode){
   max=max||1200; q=q||0.72;
+  SM_WM_MODE=(mode==='dark'||mode==='light')?mode:'auto';
   return smWmLoad().then(function(){
     return new Promise(function(res,rej){
       var url=URL.createObjectURL(file), img=new Image();
