@@ -1,6 +1,6 @@
 /* ShowMasr admin panel — orders, support, reports */
-const STATUS = { sent: 'جديد', confirmed: 'تأكيد سعر', progress: 'تحت التنفيذ', ready: 'جاهز', done: 'تم التسليم', canceled: 'ملغي' };
-const stPill = (s) => `<span class="pill ${s === 'done' ? 'ok' : s === 'canceled' ? 'bad' : s === 'ready' ? 'info' : s === 'progress' ? 'warn' : ''}">${esc(STATUS[s] || s || '')}</span>`;
+const STATUS = { sent: 'جديد', confirmed: 'تأكيد سعر', progress: 'تحت التنفيذ', ready: 'جاهز', shipped: 'تم الشحن', done: 'تم التسليم', canceled: 'ملغي' };
+const stPill = (s) => `<span class="pill ${s === 'done' ? 'ok' : s === 'canceled' ? 'bad' : (s === 'ready' || s === 'shipped') ? 'info' : s === 'progress' ? 'warn' : ''}">${esc(STATUS[s] || s || '')}</span>`;
 
 let CUST = { byId: {}, ok: false };
 async function loadCustomers() {
