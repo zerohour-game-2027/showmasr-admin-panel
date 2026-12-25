@@ -201,6 +201,22 @@ async function orderOpen(id) {
         <button class="btn sm" id="saveNotes" style="margin-top:8px">حفظ الملاحظات</button>
       </div>`;
     $('#closeModal').onclick = m.close;
+    /* حذف الطلب: بيتنفذ على السيرفر عبر sm_order_delete (بترفض لو الحالة ready/done أو مفيش صلاحية) */
+    try {
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn'; delBtn.textContent = 'حذف الطلب';
+      delBtn.style.cssText = 'margin-top:10px;color:#b42318;border-color:#fda29b';
+      delBtn.onclick = () => confirmBox('حذف الطلب ' + id + ' نهائيًا؟ بيتمسح معاه البنود والإضافات والمدفوعات، ومفيش رجوع.', async () => {
+        try {
+          await rpc('sm_order_delete', { p_order: id });
+          toast('اتحذف الطلب', 'ok');
+          try { m.close(); } catch (e) {}
+          if (typeof window.__ordersReload === 'function') window.__ordersReload(); else location.reload();
+        } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+      });
+      const host = m.body.querySelector('.field');
+      if (host) host.parentNode.insertBefore(delBtn, host); else m.body.appendChild(delBtn);
+    } catch (e) {}
     /* سجل التغييرات: الحالة والملاحظات الداخلية بتتسجل بمين عملها وامتى عبر sm_audit_order
        (دالة بتتأكد من صلاحية orders_view الأول). لو التسجيل فشل التغيير بيبقى محفوظ وبنقول للموظف. */
     const audit = async (action, detail) => {
