@@ -37,12 +37,30 @@ VIEWS.printopts = {
       try { await api('/rest/v1/print_options?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); toast('اتحذف', 'ok'); await load(); }
       catch (e) { toast('فشل: ' + e.message, 'bad'); }
     }
-    $('#poNew').onclick = async () => {
-      const name = prompt('اسم نوع الطباعة؟'); if (!name) return;
-      const note = prompt('وصف قصير (اختياري)') || null;
-      const id = 'po-' + Date.now().toString(36);
-      try { await api('/rest/v1/print_options', { method: 'POST', body: { id, name, note, sort: (rows.length + 1) * 10, active: true } }); toast('اتضاف', 'ok'); await load(); }
-      catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    /* كان prompt() المتصفح — جوه WebView تطبيق الإدارة بيرجع فاضي والزرار يبقى مش بيعمل حاجة */
+    $('#poNew').onclick = () => {
+      const m = modal({ title: 'نوع طباعة جديد' });
+      m.body.innerHTML = `<div class="field"><label>الاسم *</label><input id="poNewName" placeholder="مثال: طباعة ديجيتال"></div>
+        <div class="field" style="margin-top:10px"><label>وصف قصير</label><input id="poNewNote" placeholder="اختياري — بيظهر للعميل تحت النوع"></div>
+        <div class="err-box" id="poNewErr" style="display:none;margin-top:10px"></div>`;
+      const nameEl = m.body.querySelector('#poNewName');
+      const noteEl = m.body.querySelector('#poNewNote');
+      const errEl = m.body.querySelector('#poNewErr');
+      const fail = (msg) => { errEl.style.display = ''; errEl.innerHTML = '<b>مش قادر أضيف:</b> ' + esc(msg); };
+      const add = document.createElement('button'); add.className = 'btn primary'; add.textContent = 'إضافة';
+      add.onclick = async () => {
+        const name = nameEl.value.trim();
+        if (!name) { errEl.style.display = ''; errEl.innerHTML = '<b>اكتب اسم النوع الأول</b>'; nameEl.focus(); return; }
+        add.disabled = true;
+        const id = 'po-' + Date.now().toString(36);
+        try {
+          await api('/rest/v1/print_options', { method: 'POST', body: { id, name, note: noteEl.value.trim() || null, sort: (rows.length + 1) * 10, active: true }, prefer: 'return=representation' });
+          m.close(); toast('اتضاف', 'ok'); await load();
+        } catch (e) { add.disabled = false; fail(e.message || e); }
+      };
+      const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = 'إلغاء'; cancel.onclick = m.close;
+      m.foot.prepend(add); m.foot.prepend(cancel);
+      setTimeout(() => nameEl.focus(), 50);
     };
     $('#poReload').onclick = load;
     await load();

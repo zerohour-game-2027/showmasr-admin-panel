@@ -151,12 +151,27 @@ function drawBulkBar(box, q, rows) {
     await wmApplyTo(ids, 'off');
     PSTATE.sel.clear(); drawFolders(box, q);
   };
+  /* كان prompt() المتصفح — جوه WebView تطبيق الإدارة مش شغال */
   el.querySelector('[data-bulk="price"]').onclick = () => {
-    const v = prompt('السعر الأساسي الجديد للمنتجات المحددة (رقم بالجنيه):');
-    if (v === null) return;
-    const num = Number(v);
-    if (!isFinite(num) || num < 0) { toast('سعر غير صالح', 'bad'); return; }
-    apply({ base: num }, 'السعر الأساسي بقى ' + num + ' ج.م');
+    const ids = Array.from(PSTATE.sel);
+    if (!ids.length) { toast('اختار منتجات الأول', 'bad'); return; }
+    const m = modal({ title: 'تعديل السعر الأساسي' });
+    m.body.innerHTML = `<p class="muted" style="margin:0 0 10px">هيتطبق على <b>${ids.length}</b> منتج محدد.</p>
+      <div class="field"><label>السعر الأساسي الجديد (جنيه)</label><input id="bpVal" type="number" step="any" inputmode="decimal" placeholder="0"></div>
+      <div class="err-box" id="bpErr" style="display:none;margin-top:10px"></div>`;
+    const vEl = m.body.querySelector('#bpVal');
+    const errEl = m.body.querySelector('#bpErr');
+    const ok = document.createElement('button'); ok.className = 'btn primary'; ok.textContent = 'تطبيق';
+    ok.onclick = () => {
+      const raw = vEl.value.trim();
+      const num = Number(raw);
+      if (!raw || !isFinite(num) || num < 0) { errEl.style.display = ''; errEl.innerHTML = '<b>اكتب سعر صحيح (رقم صفر أو أكبر)</b>'; vEl.focus(); return; }
+      m.close();
+      apply({ base: num }, 'السعر الأساسي بقى ' + num + ' ج.م');
+    };
+    const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = 'إلغاء'; cancel.onclick = m.close;
+    m.foot.prepend(ok); m.foot.prepend(cancel);
+    setTimeout(() => vEl.focus(), 50);
   };
 }
 
