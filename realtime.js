@@ -127,6 +127,8 @@ function onOrderRow(rec) {
   try { beep(); } catch (e) { }
   try { toast('طلب جديد ' + ((rec && rec.id) || '')); } catch (e) { }
   try { if (typeof window.__ordersLive === 'function') window.__ordersLive(rec); } catch (e) { }
+  /* إشعار الطلب بيتحفظ في sm_push_outbox مع نفس العملية، فالعدّاد يتحدّث من غير ما حد يعمل تحديث */
+  try { if (window.__notifRefresh) window.__notifRefresh(); } catch (e) { }
 }
 
 function startRealtime() {
