@@ -561,7 +561,7 @@ async function supportOpen(userId, sessionId, whoName) {
       <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
         <button class="btn primary" id="sendReply">إرسال</button>
         <button class="btn" id="langBtn"></button>
-        <button class="btn" id="sAllow" title="لما يبقى مفعّل، العميل بيشوف زرار رفع الصور في الشات">اسمح برفع الصور: <b id="sAllowState">…</b></button>
+        <button class="btn" id="sAllow" title="الإذن للمحادثة دي بس، وبيموت مع قفلها">رفع الصور في المحادثة دي: <b id="sAllowState">…</b></button>
         <button class="btn" id="sClose" style="color:#b42318;border-color:#fda29b">إنهاء المحادثة</button>
         <div style="flex:1"></div>
         <span class="muted" style="font-size:11.5px">Ctrl+Enter</span></div>`;
@@ -606,9 +606,11 @@ async function supportOpen(userId, sessionId, whoName) {
         var want=!cur;
         btn.disabled=true;
         try{
-          await api('/rest/v1/sm_support_sessions?id=eq.'+encodeURIComponent(sessionId),{method:'PATCH',prefer:'return=representation',body:{allow_attachments:want}});
-          cur=want; await paint(); toast(want?'العميل هيشوف زرار رفع الصور':'اتقفل رفع الصور','ok');
-        }catch(e){ toast('فشل: '+e.message,'bad'); }
+          /* الإذن بيتمسك بمحادثة واحدة عن طريق الدالة، عشان المحادثة المقفولة تترفض
+             ويتسجل مين فتح الإذن في admin_audit */
+          await rpc('admin_set_session_attach',{p_session:sessionId,p_on:want});
+          cur=want; await paint(); toast(want?'العميل هيشوف زرار الرفع في المحادثة دي':'اتقفل رفع الصور في المحادثة دي','ok');
+        }catch(e){ await paint(); toast('مش قادر أغيّر الإذن: '+(e.message||e),'bad'); }
         btn.disabled=false;
       };
       paint();
