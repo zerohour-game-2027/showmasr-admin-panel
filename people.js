@@ -197,26 +197,6 @@ VIEWS.customers = {
         const h4 = m.body.querySelector('h4');
         if (h4) m.body.insertBefore(eb, h4); else m.body.appendChild(eb);
       }
-      if (can('customers_view') || can('support_reply')) {
-        const att = document.createElement('div');
-        att.style.cssText = 'margin-top:12px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:#fafafa';
-        att.innerHTML = '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px"><input type="checkbox" id="ccAttach" style="width:16px;height:16px"><span><b>السماح بإرفاق صور في الدعم</b></span></label>' +
-          '<div class="muted" style="font-size:11.5px;margin-top:4px">مقفول افتراضيًا لكل العملاء. افتحه للعميل ده بس لو محتاج يبعت صور.</div>';
-        const h4a = m.body.querySelector('h4');
-        if (h4a) m.body.insertBefore(att, h4a); else m.body.appendChild(att);
-        const cb = att.querySelector('#ccAttach');
-        api('/rest/v1/profiles?select=support_attach&id=eq.' + encodeURIComponent(uid)).then(rows => {
-          cb.checked = !!(rows && rows[0] && rows[0].support_attach);
-        }).catch(() => { });
-        cb.onchange = async () => {
-          const want = cb.checked; cb.disabled = true;
-          try {
-            await rpc('admin_set_support_attach', { p_user: uid, p_on: want });
-            toast(want ? 'المرفقات اتفتحت للعميل ✓' : 'المرفقات اتقفلت ✓', 'ok');
-          } catch (e) { cb.checked = !want; toast('مش قادر أغيّر صلاحية المرفقات', 'bad'); }
-          finally { cb.disabled = false; }
-        };
-      }
       if (can('customers_edit')) {
         const db = document.createElement('button');
         db.className = 'btn'; db.textContent = 'حذف الحساب';
