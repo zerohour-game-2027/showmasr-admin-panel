@@ -1,6 +1,6 @@
 /* ShowMasr admin panel — live updates (Supabase Realtime over WebSocket) */
 const RT = {
-  ws: null, ref: 1, hbTimer: null, table: null, retry: 0, joined: false, onRow: null, onStatus: null,
+  ws: null, ref: 1, hbTimer: null, table: null, retry: 0, joined: false, onRow: null, onStatus: null, insertOnly: false,
   start(table, onRow, onStatus) {
     this.stop();
     this.table = table; this.onRow = onRow; this.onStatus = onStatus || null; this.retry = 0;
@@ -33,7 +33,9 @@ const RT = {
     const msg = {
       topic: 'realtime:' + this.table, event: 'phx_join',
       payload: {
-        config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [{ event: 'INSERT', schema: 'public', table: this.table }, { event: 'UPDATE', schema: 'public', table: this.table }] },
+        config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: this.insertOnly
+          ? [{ event: 'INSERT', schema: 'public', table: this.table }]
+          : [{ event: 'INSERT', schema: 'public', table: this.table }, { event: 'UPDATE', schema: 'public', table: this.table }] },
         access_token: tok
       },
       ref: String(++this.ref)
@@ -141,6 +143,13 @@ function startRealtime() {
     RTO.ws = null; RTO.ref = 1; RTO.hbTimer = null; RTO.table = null; RTO.retry = 0; RTO.joined = false; RTO.onRow = null; RTO.onStatus = null;
     RTO.start('orders', onOrderRow, null);
     window.__ordersRT = RTO;
+  } catch (e) { }
+  /* إشعارات الموظف نفسها (sm_push_outbox) — العدّاد يتحدّث لحظيًا لكل الأنواع، مش بس الدعم والطلبات */
+  try {
+    const RTN = Object.create(RT);
+    RTN.ws = null; RTN.ref = 1; RTN.hbTimer = null; RTN.table = null; RTN.retry = 0; RTN.joined = false; RTN.onRow = null; RTN.onStatus = null; RTN.insertOnly = true;
+    RTN.start('sm_push_outbox', function () { try { if (window.__notifRefresh) window.__notifRefresh(); } catch (e) { } }, null);
+    window.__notifRT = RTN;
   } catch (e) { }
   /* العداد الأحمر يتقرأ من السيرفر أول ما اللوحة تفتح، مش بس جوّه صفحة الدعم */
   refreshSupportBadge();
