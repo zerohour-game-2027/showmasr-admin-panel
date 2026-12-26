@@ -11,7 +11,26 @@ async function loadCustomers() {
     CUST.ok = true;
   } catch (e) { CUST.ok = false; }
 }
-const custName = (uid) => { const c = CUST.byId[uid]; return c ? (c.name || c.email || uid) : (uid ? String(uid).slice(0, 8) + '…' : '—'); };
+/* اسم العميل: بنجرّب الاسم بعدين الإيميل — وعمرنا ما بنعرض الـUUID في الواجهة.
+   لو مفيش اسم خالص بنرجع فاضي، واللي بيرسم بيحط بديل مقروء. */
+const custName = (uid) => {
+  if (!uid) return '';
+  const c = CUST.byId[uid];
+  if (!c) return '';
+  return c.name || c.full_name || c.display_name || c.email || '';
+};
+/* اسم يظهر للعميل على الطلب: orders.customer_name الأول (مصدر الحقيقة وقت الطلب)،
+   وبعده اسم البروفايل بالـuser_id، وأخيرًا بديل مقروء. */
+const custLabel = (o) => (o && (o.customer_name || custName(o.user_id))) || '';
+/* أسماء ناقصة للطلبات اللي معهاش customer_name — طلب واحد للصفحة كلها */
+async function fillMissingNames(rows) {
+  try {
+    const ids = Array.from(new Set((rows || []).filter(o => o && o.user_id && !o.customer_name).map(o => o.user_id)));
+    if (!ids.length) return;
+    const pr = await api('/rest/v1/profiles?select=id,name&id=in.(' + ids.map(encodeURIComponent).join(',') + ')');
+    (pr || []).forEach(p => { if (p && p.id && p.name) CUST.byId[p.id] = Object.assign({}, CUST.byId[p.id] || {}, { name: p.name }); });
+  } catch (e) {}
+}
 
 /* ---------- orders ---------- */
 VIEWS.orders = {
@@ -38,7 +57,7 @@ VIEWS.orders = {
     };
     async function load() {
       box.innerHTML = '<div class="empty">جاري التحميل…</div>';
-      const f = ['select=id,user_id,status,item_count,subtotal,shipping_method,shipping_amount,est_price,quote_needed,created_at,delivered_at,notes,src_campaign'];
+      const f = ['select=id,user_id,customer_name,status,item_count,subtotal,shipping_method,shipping_amount,est_price,quote_needed,created_at,delivered_at,notes,src_campaign'];
       if (status) f.push('status=eq.' + status);
       if (q) f.push('id=ilike.*' + encodeURIComponent(q) + '*');
       f.push('order=created_at.desc', 'limit=' + per, 'offset=' + page * per);
@@ -51,10 +70,11 @@ VIEWS.orders = {
           await new Promise(res => setTimeout(res, 500));
         }
         if (lastErr && !r) throw lastErr;
+        await fillMissingNames(r.rows);
         box.innerHTML = r.rows.length ? `<table><thead><tr><th>الطلب</th><th>العميل</th><th>الحالة</th><th>عدد البنود</th><th>الإجمالي</th><th>الشحن</th><th>تاريخ</th><th></th></tr></thead><tbody>` +
           r.rows.map(o => `<tr>
             <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}${o.src_campaign ? ' <span class="pill info" title="حملة">' + esc(o.src_campaign) + '</span>' : ''}</td>
-            <td>${o.user_id ? esc(custName(o.user_id)) : '<span class="pill info">زائر</span>'}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
+            <td>${o.user_id ? (esc(custLabel(o)) || '<span class="muted">عميل مسجل</span>') : '<span class="pill info">زائر</span>' + (o.customer_name ? ' <span class="muted">' + esc(o.customer_name) + '</span>' : '')}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
             <td class="num">${money((o.subtotal != null && o.subtotal !== '') ? o.subtotal : (o.est_price != null ? o.est_price : 0))}</td><td class="num">${money(o.shipping_amount)}</td><td class="nowrap">${dt(o.created_at)}</td>
             <td class="row-actions"><button class="btn sm" data-o="${esc(o.id)}">فتح</button></td></tr>`).join('') + '</tbody></table>' +
           `<div class="pager"><span>${r.total} طلب · صفحة ${page + 1}</span><div class="sp"></div>
@@ -100,6 +120,8 @@ async function orderOpen(id) {
     ]);
     const o = (orows && orows[0]) || null;
     if (!o) throw new Error('الطلب مش موجود');
+    /* لو الطلب مش حاطط اسم العميل، بنجيب اسم البروفايل بالـuser_id — من غير ما نعرض الـUUID */
+    if (!o.customer_name) await fillMissingNames([o]);
     /* 1.12.231: صورة العميل جنب اسمه في تفاصيل الطلب */
     const _avk = o.user_id ? await custAvatarKey(o.user_id) : null;
     const contact = (crows && crows[0]) || null;
@@ -155,7 +177,7 @@ async function orderOpen(id) {
       <div class="muted" id="waCopyMsg" style="margin-top:8px;font-size:12px"></div></div></div>`;
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
-        <div class="field"><label>العميل</label><div>${o.user_id ? `<span style="display:inline-flex;align-items:center;gap:8px">${avCircle(_avk, custName(o.user_id))}<b>${esc(custName(o.user_id))}</b></span>` : '<b><span class="pill info">زائر</span> ' + esc(o.customer_name || 'بدون اسم') + '</b>'}</div></div>
+        <div class="field"><label>العميل</label><div>${(() => { const nm = custLabel(o) || (o.user_id ? 'عميل مسجل' : 'بدون اسم'); return o.user_id ? `<span style="display:inline-flex;align-items:center;gap:8px">${avCircle(_avk, nm)}<b>${esc(nm)}</b></span>` : '<b><span class="pill info">زائر</span> ' + esc(nm) + '</b>'; })()}</div></div>
         <div class="field"><label>تاريخ الطلب</label><div>${dt(o.created_at)}</div></div>
         <div class="field"><label>الحالة</label><div id="curStatus">${stPill(o.status)}</div></div>
         <div class="field"><label>المصدر</label><div id="srcLine" style="font-size:12.5px;line-height:1.8">${esc(o.src_line || ('حملة: ' + (o.src_campaign || 'مباشر')))}</div></div>
@@ -459,7 +481,7 @@ VIEWS.support = {
         box.innerHTML = rows.length ? `<table><thead><tr><th>العميل</th><th>النوع</th><th>الحالة</th><th>آخر رسالة</th><th>آخر وقت</th><th>غير مقروء</th><th>فتح</th></tr></thead><tbody>` +
           rows.map(t => {
             const unread = t.unread != null ? t.unread : (t.unread_admin != null ? t.unread_admin : 0);
-            const who = t.name || t.customer_name || custName(t.user_id);
+            const who = t.name || t.customer_name || custName(t.user_id) || (t.user_id ? 'عميل مسجل' : 'زائر');
             const sub = [t.no ? ('#' + t.no) : '', t.username, t.phone].filter(Boolean).join(' · ');
             const last = t.last_body || t.last_message || '';
             return `<tr><td><span style="display:inline-flex;align-items:center;gap:8px">${avCircle(_avs[t.user_id], who)}<b>${esc(who)}</b></span><div class="muted mono">${esc(sub)}</div></td>
