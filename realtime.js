@@ -121,10 +121,24 @@ function refreshSupportBadge() {
   }, 700);
 }
 
+/* 1.12.230: طلب جديد يظهر في اللوحة من غير ما حد يدوس «تحديث» */
+function onOrderRow(rec) {
+  try { beep(); } catch (e) { }
+  try { toast('طلب جديد ' + ((rec && rec.id) || '')); } catch (e) { }
+  try { if (typeof window.__ordersLive === 'function') window.__ordersLive(rec); } catch (e) { }
+}
+
 function startRealtime() {
   RT.start('support_messages', onSupportRow, (state, payload) => {
     if (typeof window.__rtStatus === 'function') window.__rtStatus(state, payload);
   });
+  /* اتصال تاني مستقل للطلبات — RT الواحد بيشيل جدول واحد بس */
+  try {
+    const RTO = Object.create(RT);
+    RTO.ws = null; RTO.ref = 1; RTO.hbTimer = null; RTO.table = null; RTO.retry = 0; RTO.joined = false; RTO.onRow = null; RTO.onStatus = null;
+    RTO.start('orders', onOrderRow, null);
+    window.__ordersRT = RTO;
+  } catch (e) { }
   /* العداد الأحمر يتقرأ من السيرفر أول ما اللوحة تفتح، مش بس جوّه صفحة الدعم */
   refreshSupportBadge();
 }

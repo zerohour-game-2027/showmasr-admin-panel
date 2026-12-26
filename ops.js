@@ -30,6 +30,12 @@ VIEWS.orders = {
         <button class="btn" id="onew" title="إنشاء طلب من اللوحة">+ طلب جديد</button>
       </div><div id="camps" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px"></div><div id="olist"></div></div>`;
     const box = $('#olist');
+    /* 1.12.230: ريل تايم — طلب جديد يعيد تحميل القايمة من غير تحديث يدوي */
+    window.__ordersLive = () => {
+      if (S.page !== 'orders') return;
+      clearTimeout(window.__ordLiveT);
+      window.__ordLiveT = setTimeout(() => { try { load(); } catch (e) { } }, 400);
+    };
     async function load() {
       box.innerHTML = '<div class="empty">جاري التحميل…</div>';
       const f = ['select=id,user_id,status,item_count,subtotal,shipping_method,shipping_amount,est_price,quote_needed,created_at,delivered_at,notes,src_campaign'];
