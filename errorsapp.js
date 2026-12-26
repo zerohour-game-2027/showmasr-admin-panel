@@ -3,6 +3,7 @@ VIEWS.errorsapp = {
   title: 'أخطاء التطبيق',
   async render(el) {
     el.innerHTML = `<div class="panel"><div class="bar"><b>أخطاء التطبيق</b><span class="sp"></span>
+      <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="eOpen" checked> اللي لسه متصلحش</label>
       <select id="eKind" style="min-width:150px"><option value="">كل الأنواع</option></select>
       <button class="btn sm" id="eReload">تحديث</button></div>
       <div id="eCounts" class="muted" style="margin:6px 0 10px;font-size:12.5px"></div>
@@ -10,6 +11,15 @@ VIEWS.errorsapp = {
     const box = $('#eList'), counts = $('#eCounts');
     const KIND = { exception: 'استثناء', promise: 'وعد مرفوض', toast: 'رسالة خطأ', http: 'فشل طلب', test: 'اختبار' };
     let rows = [];
+    function dev(r) {
+      /* الجهاز: أول 90 حرف من الـUA + بصمة قصيرة */
+      const ua = String(r.ua || '').trim();
+      const fp = String(r.fingerprint || '').trim();
+      const parts = [];
+      if (ua) parts.push('الجهاز: ' + esc(ua.slice(0, 90)));
+      if (fp) parts.push('البصمة: ' + esc(fp.slice(0, 60)));
+      return parts.length ? '<div class="muted" style="font-size:11.5px;margin-top:4px" dir="auto">' + parts.join(' · ') + '</div>' : '';
+    }
     function paint() {
       const byKind = {};
       rows.forEach(r => { byKind[r.kind] = (byKind[r.kind] || 0) + 1; });
@@ -20,25 +30,36 @@ VIEWS.errorsapp = {
       sel.innerHTML = '<option value="">كل الأنواع</option>' +
         Object.keys(byKind).map(k => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(KIND[k] || k)} (${byKind[k]})</option>`).join('');
       const list = cur ? rows.filter(r => r.kind === cur) : rows;
-      box.innerHTML = list.length ? list.map(r => `<div class="card" style="margin-bottom:8px">
+      box.innerHTML = list.length ? list.map((r, i) => `<div class="card" style="margin-bottom:8px">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <span class="pill ${r.kind === 'exception' ? 'bad' : 'warn'}">${esc(KIND[r.kind] || r.kind)}</span>
           <b dir="auto">${esc(r.message || '')}</b>
+          ${Number(r.repeat_count) > 1 ? `<span class="pill warn">${Number(r.repeat_count)} مرة</span>` : ''}
           <span class="sp"></span><span class="muted" style="font-size:11.5px">${dt(r.created_at)}</span>
         </div>
         <div class="muted" style="font-size:12px;margin-top:5px" dir="auto">
           الشاشة: ${esc(r.screen || '—')} · المنتج: ${esc(r.product_id || '—')} · النسخة: ${esc(r.app_version || '—')} · الحساب: ${esc(r.user_id || 'زائر')}
         </div>
+        ${dev(r)}
         ${r.detail ? `<details style="margin-top:5px"><summary style="cursor:pointer;font-size:12px">تفاصيل</summary><div dir="auto" style="font-size:12px;white-space:pre-wrap">${esc(r.detail)}</div></details>` : ''}
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          ${r.fixed ? '<span class="muted" style="font-size:12px">✓ اتصلح</span>' : `<button class="btn sm" data-fix="${esc(r.id)}">اتصلح</button>`}
+        </div>
       </div>`).join('') : '<div class="muted">مفيش أخطاء مسجلة.</div>';
+      box.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => {
+        try { await api('/rest/v1/client_errors?id=eq.' + encodeURIComponent(b.dataset.fix), { method: 'PATCH', body: { fixed: true, seen: true } }); toast('اتعلم كمتصلح'); load(); }
+        catch (e) { toast(e.message || 'مش قادر أحدّث', 'err'); }
+      });
     }
     async function load() {
+      const openOnly = el.querySelector('#eOpen').checked;
       try {
-        rows = await api('/rest/v1/client_errors?select=id,created_at,user_id,app_version,screen,product_id,kind,message,detail&order=created_at.desc&limit=300') || [];
+        rows = await api('/rest/v1/client_errors?select=id,created_at,user_id,app_version,screen,product_id,kind,message,detail,ua,fingerprint,fixed,seen,repeat_count&order=created_at.desc&limit=300' + (openOnly ? '&fixed=eq.false' : '')) || [];
       } catch (e) { rows = []; showErr(box, e); return; }
       paint();
     }
     $('#eReload').onclick = load;
+    $('#eOpen').onchange = load;
     $('#eKind').onchange = paint;
     await load();
   }
