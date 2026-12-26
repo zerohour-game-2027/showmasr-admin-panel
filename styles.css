@@ -35,7 +35,8 @@ a{color:var(--brand-ink);text-decoration:none}
 .brandmark span{display:block;color:var(--muted);font-size:12px;font-weight:400}
 
 /* ---------- shell ---------- */
-.shell{display:flex;min-height:100vh}
+html,body{width:100%}
+.shell{display:flex;min-height:100vh;width:100%}
 .side{width:236px;flex:0 0 236px;background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
 .side .top{padding:18px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
 .side .top b{color:#fff;font-size:15px;display:block}
@@ -129,8 +130,8 @@ td.num{font-variant-numeric:tabular-nums}
 .toast.bad{background:#8a1f16}
 .toast.ok{background:#0f5132}
 
-/* mobile */
-@media (max-width:900px){
+/* mobile (phones only — tablets and small laptop windows keep the desktop shell) */
+@media (max-width:760px){
   .shell{flex-direction:column}
   .side{width:100%;flex:none;height:auto;position:static}
   .nav{flex-direction:row;flex-wrap:wrap;overflow:visible;padding:8px;gap:4px}
@@ -141,6 +142,34 @@ td.num{font-variant-numeric:tabular-nums}
   .head .search input{min-width:0;width:100%}
   .grid2,.grid3{grid-template-columns:1fr}
   .content{padding:14px}
+}
+
+/* شاشات متوسطة (لابتوب صغير / نافذة ضيقة): نفس شكل الديسكتوب بس بقائمة أيقونات ضيقة
+   — بدل ما الصفحة تنقلب لشكل الموبايل وتضيّع العرض */
+@media (min-width:761px) and (max-width:1080px){
+  .side{width:76px;flex:0 0 76px}
+  .side .top{padding:14px 8px;text-align:center}
+  .side .top b,.side .top span{display:none}
+  .side .top img{margin:0 auto}
+  .nav a{justify-content:center;padding:11px 0;font-size:0}
+  .nav a .ico{font-size:16px;width:auto}
+  .side .who{padding:10px 6px;text-align:center}
+  .side .who b,.side .who span{display:none}
+  .side .who button{padding:6px 8px;font-size:11px}
+  .content{padding:16px 16px 36px}
+  .head{padding:14px 16px}
+  .head .search input{min-width:150px}
+}
+
+/* شاشات كبيرة: نستخدم العرض كله — سايد أوسع، حشو أريح، جداول ودرج أوسع */
+@media (min-width:1500px){
+  .side{width:260px;flex:0 0 260px}
+  .head{padding:18px 30px}
+  .content{padding:24px 30px 48px}
+  table{font-size:14px}
+  th,td{padding:12px 14px}
+  .modal{max-width:900px}
+  .modal.wide{max-width:1180px}
 }
 
 /* docked support chat (messenger-style) */
