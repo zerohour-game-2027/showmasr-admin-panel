@@ -209,9 +209,11 @@ VIEWS.platforms = {
               <td class="mono" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.url || '')}</td>
               <td class="num">${r.sort == null ? '' : r.sort}</td>
               <td>${r.visible ? '<span class="pill ok">ظاهرة</span>' : '<span class="pill">مخفية</span>'}</td>
-              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
+              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button>
+                <button class="btn sm" data-d="${esc(r.id)}" style="color:#b42318;border-color:#fda29b">حذف</button></td></tr>`).join('') + '</tbody></table>'
             : '<div class="empty">مفيش منصات</div>';
           box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => platEdit(rows.find(x => x.id === b.getAttribute('data-e'))));
+          box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => platDelete(rows.find(x => x.id === b.getAttribute('data-d'))));
         } catch (e) { showErr(box, e); }
       },
       onAdd: () => platEdit(null)
@@ -224,18 +226,32 @@ VIEWS.platforms = {
         <div class="field"><label>الأيقونة</label><input id="pl_icon" value="${esc(row ? row.icon || '' : '')}" placeholder="facebook / instagram / tiktok / youtube"></div>
         <div class="field"><label>الترتيب</label><input id="pl_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
         <div class="field" style="grid-column:1/-1"><label>الرابط</label><input id="pl_url" dir="ltr" value="${esc(row ? row.url || '' : '')}"></div>
-      </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="pl_vis" ${!row || row.visible ? 'checked' : ''}> ظاهرة</label>`;
+      </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="pl_vis" ${!row || row.visible ? 'checked' : ''}> ظاهرة</label>
+      <div class="err-box" id="plErr" style="display:none;margin-top:10px"></div>`;
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
+        const errBox = $('#plErr');
+        const fail = (msg) => { if (errBox) { errBox.style.display = ''; errBox.innerHTML = '<b>مش قادر أحفظ:</b> ' + esc(msg); } };
         try {
           const body = { name: $('#pl_name').value.trim(), icon: $('#pl_icon').value.trim() || null, url: $('#pl_url').value.trim() || null, sort: Number($('#pl_sort').value) || 0, visible: $('#pl_vis').checked };
-          if (!body.name) throw new Error('الاسم مطلوب');
-          if (row) await api('/rest/v1/platforms?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
-          else { body.id = $('#pl_id').value.trim() || ('pf-' + Date.now().toString(36)); await api('/rest/v1/platforms', { method: 'POST', body, prefer: 'return=minimal' }); }
+          if (!body.name) { fail('اكتب اسم المنصة'); $('#pl_name').focus(); return; }
+          b.disabled = true;
+          if (row) await api('/rest/v1/platforms?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=representation' });
+          else { body.id = $('#pl_id').value.trim() || ('pf-' + Date.now().toString(36)); await api('/rest/v1/platforms', { method: 'POST', body, prefer: 'return=representation' }); }
           m.close(); toast('اتحفظ', 'ok'); v.load();
-        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+        } catch (e) { b.disabled = false; fail(e.message || e); }
       };
       m.foot.prepend(b);
+    }
+    /* حذف منصة: بيتمسح الصف فعلاً (مش إخفاء). الحارس في api() بيرمي لو الصفوف المتأثرة = 0 */
+    function platDelete(row) {
+      if (!row) return;
+      confirmBox('حذف منصة «' + row.name + '» نهائيًا؟ هتختفي من الموقع والتطبيق على طول ومفيش رجوع.', async () => {
+        try {
+          await api('/rest/v1/platforms?id=eq.' + encodeURIComponent(row.id), { method: 'DELETE' });
+          toast('اتحذفت من المنصات', 'ok'); v.load();
+        } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+      }, 'حذف');
     }
     v.load();
   }
