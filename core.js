@@ -16,10 +16,17 @@ const AVURL = (k) => 'https://lxurfcqzxcszkodlatls.supabase.co/storage/v1/object
 async function custAvatarKey(uid) {
   if (!uid) return null;
   try {
-    const r = await api('/rest/v1/sm_profiles?select=avatar_key&user_id=eq.' + encodeURIComponent(uid));
-    return (r && r[0] && r[0].avatar_key) || null;
+    const k = await rpc('sm_staff_avatar', { p_user: uid });
+    return (typeof k === 'string' && k) ? k : null;
   } catch (e) { return null; }
 }
+/* دايرة بالحرف الأول لو مفيش صورة — مفيش مربع فاضي ولا أيقونة مكسورة */
+const avCircle = (k, name, sz) => {
+  const s2 = sz || 34;
+  if (k) return `<img src="${AVURL(k)}" alt="" loading="lazy" style="width:${s2}px;height:${s2}px;border-radius:50%;object-fit:cover;border:1px solid var(--line);vertical-align:middle">`;
+  const ch = String(name || '').trim().charAt(0) || '؟';
+  return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${s2}px;height:${s2}px;border-radius:50%;background:var(--or,#F26522);color:#fff;font-weight:800;font-size:${Math.round(s2 * 0.42)}px;vertical-align:middle">${esc(ch)}</span>`;
+};
 const avImg = (k, sz) => k ? `<img src="${AVURL(k)}" alt="" loading="lazy" style="width:${sz || 34}px;height:${sz || 34}px;border-radius:50%;object-fit:cover;border:1px solid var(--line);vertical-align:middle">` : '';
 const money = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const dt = (s) => { if (!s) return '—'; const d = new Date(s); if (isNaN(d)) return '—'; return d.toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }); };

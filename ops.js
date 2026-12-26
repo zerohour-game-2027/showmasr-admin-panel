@@ -150,7 +150,7 @@ async function orderOpen(id) {
       <div class="muted" id="waCopyMsg" style="margin-top:8px;font-size:12px"></div></div></div>`;
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
-        <div class="field"><label>العميل</label><div>${o.user_id ? `<span style="display:inline-flex;align-items:center;gap:8px">${avImg(_avk)}<b>${esc(custName(o.user_id))}</b></span>` : '<b><span class="pill info">زائر</span> ' + esc(o.customer_name || 'بدون اسم') + '</b>'}</div></div>
+        <div class="field"><label>العميل</label><div>${o.user_id ? `<span style="display:inline-flex;align-items:center;gap:8px">${avCircle(_avk, custName(o.user_id))}<b>${esc(custName(o.user_id))}</b></span>` : '<b><span class="pill info">زائر</span> ' + esc(o.customer_name || 'بدون اسم') + '</b>'}</div></div>
         <div class="field"><label>تاريخ الطلب</label><div>${dt(o.created_at)}</div></div>
         <div class="field"><label>الحالة</label><div id="curStatus">${stPill(o.status)}</div></div>
         <div class="field"><label>المصدر</label><div id="srcLine" style="font-size:12.5px;line-height:1.8">${esc(o.src_line || ('حملة: ' + (o.src_campaign || 'مباشر')))}</div></div>
@@ -415,13 +415,15 @@ VIEWS.support = {
           } catch (e) { }
         }
         const kindLabel = (k) => k === 'complaint' ? 'شكوى' : (k === 'request' ? 'طلب' : (k || ''));
+        const _avs = {};
+        await Promise.all(rows.map(async t => { if (t.user_id) { _avs[t.user_id] = await custAvatarKey(t.user_id); } }));
         box.innerHTML = rows.length ? `<table><thead><tr><th>العميل</th><th>النوع</th><th>الحالة</th><th>آخر رسالة</th><th>آخر وقت</th><th>غير مقروء</th><th>فتح</th></tr></thead><tbody>` +
           rows.map(t => {
             const unread = t.unread != null ? t.unread : (t.unread_admin != null ? t.unread_admin : 0);
             const who = t.name || t.customer_name || custName(t.user_id);
             const sub = [t.no ? ('#' + t.no) : '', t.username, t.phone].filter(Boolean).join(' · ');
             const last = t.last_body || t.last_message || '';
-            return `<tr><td><b>${esc(who)}</b><div class="muted mono">${esc(sub)}</div></td>
+            return `<tr><td><span style="display:inline-flex;align-items:center;gap:8px">${avCircle(_avs[t.user_id], who)}<b>${esc(who)}</b></span><div class="muted mono">${esc(sub)}</div></td>
               <td>${esc(kindLabel(t.kind || _kinds[t.id] || ''))}</td>
               <td>${t.closed_at ? '<span class="pill">مقفول</span>' : '<span class="pill ok">مفتوح</span>'}${t.solved ? ' <span class="pill info">محلول</span>' : ''}</td>
               <td style="max-width:320px"><div class="muted" style="font-size:12px">${esc(t.last_sender === 'admin' ? 'فريق شومصر' : (t.last_sender === 'customer' ? 'العميل' : ''))}${langOf(last) === 'en' ? ' · <span class="pill">EN</span>' : ''}</div>${esc(String(last).slice(0, 90))}</td>

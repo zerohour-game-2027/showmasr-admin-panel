@@ -173,13 +173,14 @@ VIEWS.customers = {
       const m = modal({ title: 'بيانات العميل', wide: true });
       const canSeeContact = can('customers_contact');
       const uid = c.id || c.user_id;
+      const _avk = await custAvatarKey(uid);
       m.body.innerHTML = `<div class="cards" style="margin-bottom:10px">
           <div class="card"><div class="k">الطلبات</div><div class="v">${Number(c.orders_count) || 0}</div></div>
           <div class="card"><div class="k">إجمالي الطلبات</div><div class="v">${money(c.orders_total)}</div></div>
           <div class="card"><div class="k">الحالة</div><div class="v" style="font-size:15px">${c.banned ? 'محظور' : 'نشط'}</div></div>
         </div>
         <table><tbody>
-          <tr><th style="width:150px">الاسم</th><td>${esc(c.name || '—')}</td></tr>
+          <tr><th style="width:150px">الاسم</th><td><span style="display:inline-flex;align-items:center;gap:8px">${avCircle(_avk, c.name)}<b>${esc(c.name || '—')}</b></span></td></tr>
           <tr><th>اسم المستخدم</th><td class="mono">${esc(c.username || '—')}</td></tr>
           <tr><th>الموبايل</th><td class="mono">${canSeeContact ? esc(c.phone || '—') : '<span class="muted">مخفي — محتاج صلاحية بيانات التواصل</span>'}</td></tr>
           <tr><th>الإيميل</th><td>${canSeeContact ? esc(c.email || '—') : '<span class="muted">مخفي</span>'}</td></tr>
