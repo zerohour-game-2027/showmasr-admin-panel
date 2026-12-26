@@ -498,6 +498,40 @@ async function productEditor(id, presetCat, presetParent) {
     ${id ? '<div class="sp" style="flex:1"></div><button class="btn danger" id="pDel">حذف المنتج</button>' : ''}
   </div>`;
 
+  /* ---------- رسالة خطأ واضحة جوه الفورم ----------
+     التوست لوحده كان بيختفي في ٣ ثواني والدرج طويل، فالمستخدم كان بيحس إن «مفيش حاجة حصلت».
+     دلوقتي أي فشل بيظهر في صندوق أحمر ثابت فوق الفورم + الخانة الغلط بتتعلم. */
+  const showFormErr = (msg, sel) => {
+    let b = document.getElementById('pErrBox');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'pErrBox'; b.className = 'err-box';
+      b.style.margin = '0 0 12px';
+      m.body.insertBefore(b, m.body.firstChild);
+    }
+    b.style.display = 'block';
+    b.innerHTML = '<b>مش اتحفظ:</b> ' + esc(msg);
+    if (sel) {
+      const f = document.querySelector(sel);
+      if (f) {
+        f.style.outline = '2px solid #b42318';
+        f.addEventListener('input', () => { f.style.outline = ''; }, { once: true });
+        try { f.scrollIntoView({ block: 'center' }); } catch (e) {}
+      }
+    }
+    try { b.scrollIntoView({ block: 'center' }); } catch (e) {}
+  };
+  const clearFormErr = () => { const b = document.getElementById('pErrBox'); if (b) { b.style.display = 'none'; b.innerHTML = ''; } };
+  /* ترجمة أخطاء الداتابيز لرسالة المستخدم يفهمها */
+  const saveErrText = (e) => {
+    const s = String((e && (e.raw || e.message)) || '');
+    if (/duplicate key|23505/i.test(s)) return 'الكود ده موجود بالفعل — غيّر كود المنتج أو سيبه فاضي عشان يتولّد تلقائي.';
+    if (/permission denied|42501|row-level security|violates row-level/i.test(s)) return 'مالكش صلاحية إضافة/تعديل المنتجات على الحساب ده.';
+    if (/null value in column/i.test(s)) { const mm = s.match(/column "([^"]+)"/); return 'خانة إجبارية فاضية' + (mm ? ': ' + mm[1] : '') + ' — املأها وجرب تاني.'; }
+    if (/Failed to fetch|NetworkError|load failed/i.test(s)) return 'الشبكة قطعت وسط الحفظ — جرب تاني.';
+    return s || 'حصل خطأ مش معروف';
+  };
+
   /* images */
   let imgs = Array.isArray(p.images) ? p.images.slice() : [];
   let wmMode = (p.watermark_mode === 'dark' || p.watermark_mode === 'light') ? p.watermark_mode : (p.watermark === false ? 'off' : 'auto');
@@ -673,13 +707,17 @@ async function productEditor(id, presetCat, presetParent) {
     const add = $('#kidAdd');
     if (add) add.onclick = function(){ m.close(); productEditor(null, p.cat, id); };
   })();
+  ['#f_name', '#f_id'].forEach(sel => { const el = $(sel); if (el) el.addEventListener('input', clearFormErr); });
   $('#pSave').onclick = async () => {
     const btn = $('#pSave'); btn.disabled = true;
+    clearFormErr();
     /* نوع الطلب إلزامي — بنوقف قبل الداتابيز بدل ما نحفظ بنوع مش مقصود */
     if (!pmodeVal) {
-      toast('اختار نوع الطلب: سادة ولا مطبوع', 'bad');
+      const m0 = 'اختار نوع الطلب: «سادة وطباعة» ولا «سادة بس» ولا «طباعة بس» — ده إجباري.';
+      showFormErr(m0, '#f_pmseg');
+      toast(m0, 'bad');
       const seg = $('#f_pmseg');
-      if (seg) { seg.classList.add('req-miss'); try { seg.scrollIntoView({ block: 'center' }); } catch (e) {} }
+      if (seg) seg.classList.add('req-miss');
       btn.disabled = false; return;
     }
     try {
@@ -731,9 +769,11 @@ async function productEditor(id, presetCat, presetParent) {
         youtube_url: $('#f_yt').value.trim() || null,
         video_caption: $('#f_ytcap').value.trim() || null
       };
-      if (!body.name) throw new Error('اسم المنتج مطلوب');
-      if (pmodeVal && pmodeVal !== 'plain_only' && !(body.print_option_ids || []).length)
-        throw new Error('المنتج ده فيه طباعة — اختار نوع طباعة واحد على الأقل من القايمة، أو حوّله «سادة بس».');
+      if (!body.name) { showFormErr('اسم المنتج مطلوب — الخانة الأولى فوق.', '#f_name'); throw Object.assign(new Error('اسم المنتج مطلوب'), { shown: true }); }
+      if (pmodeVal && pmodeVal !== 'plain_only' && !(body.print_option_ids || []).length) {
+        showFormErr('المنتج ده فيه طباعة — اختار نوع طباعة واحد على الأقل من «أنواع الطباعة المتاحة للعميل»، أو حوّله «سادة بس».', '#f_printopts');
+        throw Object.assign(new Error('نوع الطباعة مطلوب'), { shown: true });
+      }
       if (pmodeVal && pmodeVal !== (p.print_mode || '')) body.print_enabled = (pmodeVal !== 'plain_only');
       /* required columns: never send null where the table says NOT NULL */
       const REQ_NUM = { designs_max: 1, min_qty: 1, step: 1, per: 1, base: 0, sort: 0, design_fee_logo: 0, design_fee_layout: 0, design_extra_price: 0 };
@@ -753,6 +793,14 @@ async function productEditor(id, presetCat, presetParent) {
       } else {
         pid = ($('#f_id').value.trim() || ('p' + Date.now().toString(36)));
         body.id = pid;
+        /* كود مكرر = 409 من الداتابيز؛ بنفحصه قبل الإرسال عشان الرسالة تبقى واضحة واسمها الكود */
+        try {
+          const dup = await api('/rest/v1/products?select=id&id=eq.' + encodeURIComponent(pid));
+          if (dup && dup.length) {
+            showFormErr('كود المنتج «' + pid + '» مستخدم بالفعل — غيّره أو سيب الخانة فاضية عشان يتولّد تلقائي.', '#f_id');
+            throw Object.assign(new Error('كود مكرر'), { shown: true });
+          }
+        } catch (e3) { if (e3 && e3.shown) throw e3; }
         await api('/rest/v1/products', { method: 'POST', body: body, prefer: 'return=minimal' });
       }
       /* materials: upsert the rows we have, delete removed ones */
@@ -770,7 +818,13 @@ async function productEditor(id, presetCat, presetParent) {
         }
       }
       m.close(); toast('اتحفظ', 'ok'); route();
-    } catch (e) { toast('الحفظ فشل: ' + e.message, 'bad'); }
+    } catch (e) {
+      if (!e || !e.shown) {
+        const msg = saveErrText(e);
+        showFormErr(msg);
+        toast('الحفظ فشل: ' + msg, 'bad');
+      }
+    }
     finally { btn.disabled = false; }
   };
   if (id) $('#pDel').onclick = () => confirmBox('حذف المنتج نهائيًا؟', async () => {
@@ -779,6 +833,6 @@ async function productEditor(id, presetCat, presetParent) {
       await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal' });
       await api('/rest/v1/product_materials?product_id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal', allowEmpty: true });
       m.close(); toast('اتحذف', 'ok'); route();
-    } catch (e) { toast('الحذف فشل: ' + e.message, 'bad'); }
+    } catch (e) { const msg = saveErrText(e); showFormErr(msg); toast('الحذف فشل: ' + msg, 'bad'); }
   }, 'حذف');
 }
