@@ -401,6 +401,19 @@ VIEWS.dashboard = {
 
 /* ---------- boot ---------- */
 document.addEventListener('DOMContentLoaded', async () => {
+  /* أمان: الباسورد عمره ما يفضل في عنوان الصفحة.
+     لو حد فتح لينك قديم فيه ident/pw، بنمسحهم من العنوان فورًا (history.replaceState)
+     من غير ما نستخدم الباسورد اللي فيه. */
+  try {
+    const qs = new URLSearchParams(location.search);
+    if (qs.has('pw') || qs.has('ident')) {
+      const idv = qs.get('ident') || '';
+      const clean = location.pathname + (location.hash || '');
+      try { history.replaceState({}, '', clean); } catch (e) {}
+      const iEl = document.getElementById('ident');
+      if (iEl && idv && !iEl.value) iEl.value = idv;
+    }
+  } catch (e) {}
   $('#loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('#loginBtn'); btn.disabled = true; $('#loginErr').textContent = '';
