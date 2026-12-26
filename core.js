@@ -309,7 +309,12 @@ function route() {
   if (window.__pageTimer) { clearInterval(window.__pageTimer); window.__pageTimer = null; }
   window.__supportLive = null; window.__threadLive = null;
   /* أي مودال طلب/تأكيد مفتوح يتقفل مع تغيير الصفحة — كان بيفضل فوق الصفحة الجديدة ويغطيها */
-  try { const mr = $('#modalRoot'); if (mr) mr.querySelectorAll('.modal-bg').forEach(function (m) { m.remove(); }); } catch (e) {}
+  try { const mr = $('#modalRoot'); if (mr) mr.querySelectorAll('.modal-bg, .dock').forEach(function (m) { m.remove(); }); } catch (e) {}
+  /* درج الدعم كان بيفضل مفتوح فوق الشاشة الجديدة بعد التنقل وبيقفل اللايف بتاعه في نفس الوقت
+     (__supportLive/__threadLive بيتصفّروا فوق) — فبيفضل درج ميت مغطي الصفحة. بنقفله بالـclose بتاعه
+     عشان يشيل مستمع الكيبورد كمان. */
+  try { if (window.__dock && typeof window.__dock.close === 'function') window.__dock.close(); } catch (e) {}
+  window.__dock = null;
   const h = (location.hash || '#/dashboard').replace(/^#\//, '');
   const [page, qs] = h.split('?');
   let id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
