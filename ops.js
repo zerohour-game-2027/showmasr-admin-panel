@@ -234,6 +234,11 @@ async function orderOpen(id) {
     try { const wc = $('#waCopy'); if (wc) wc.onclick = function () { try { navigator.clipboard.writeText(waText).then(function(){ var m=$('#waCopyMsg'); if(m) m.textContent='اتنسخ ✓'; }).catch(function(){ var m=$('#waCopyMsg'); if(m) m.textContent='مش قادر أنسخ تلقائي'; }); } catch (e) {} }; } catch (e) {}
     $('#saveStatus').onclick = async () => {
       const s = $('#nstatus').value;
+      /* 1.12.232: رسالة واضحة قبل ما نبعت — بدل ما الحفظ يبان كإنه نجح */
+      if (!can('orders_update')) {
+        toast('مش مسموح لك تغيّر حالة الطلب — الصلاحية دي للمالك أو لموظف عنده «تحديث حالة الطلبات». كلّم المالك.', 'bad');
+        return;
+      }
       const body = { status: s };
       if (s === 'done' && !o.delivered_at) body.delivered_at = new Date().toISOString();
       try {
@@ -250,7 +255,9 @@ async function orderOpen(id) {
         toast('اتحدثت الحالة', 'ok'); await reopen();
         if (row.status !== o.status) { await audit('order_status', (STATUS[o.status] || o.status || '—') + ' ← ' + (STATUS[row.status] || row.status)); o.status = row.status; }
       } catch (e) {
-        toast(e && e.status === 403 ? 'معندكش صلاحية تغيير حالة الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحدّث الحالة')), 'bad');
+        const _denied = (e && e.status === 403) || /صلاحية|permission|denied/i.test(String(e && e.message || ''));
+        toast(_denied ? 'مش مسموح لك تغيّر حالة الطلب — الصلاحية دي للمالك أو لموظف عنده «تحديث حالة الطلبات». كلّم المالك.'
+                      : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحدّث الحالة')), 'bad');
       }
     };
     async function reopen() { m.close(); orderOpen(id); }
