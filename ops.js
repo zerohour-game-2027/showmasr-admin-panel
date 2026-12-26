@@ -130,9 +130,12 @@ async function orderOpen(id) {
     const subtotalShown = (o.subtotal != null && o.subtotal !== '' && !(Number(o.subtotal) === 0 && itemsSum > 0)) ? o.subtotal : (itemsSum || o.subtotal || 0);
     const grandTotal = (Number(subtotalShown) || 0) + (Number(o.print_total) || 0) + (Number(o.design_total) || 0) + (Number(o.shipping_amount) || 0);
     /* بيانات التواصل جاية من لقطة وقت الطلب (sm_order_contact)؛ لو مفيش صف بنقول ليه بدل ما نخفي البلوك في صمت. */
+    /* مين يشوف بيانات التواصل: اللي عنده orders_view (نفس شرط الـRPC) أو customers_contact.
+       البيانات نفسها جاية من admin_order_contact — الجدول مقفول بـRLS ومفيش قراءة مباشرة. */
+    const canSeeContact = can('orders_view') || can('customers_contact');
     const contactBlock = contact
       ? `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px">${esc(contact.phone || 'مفيش موبايل')} · ${esc(contact.address || 'مفيش عنوان')}</div></div>`
-      : `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px" class="muted">${can('customers_contact') ? 'مفيش بيانات تواصل مسجلة على الطلب — راجع ملف العميل' : 'محتاج صلاحية «بيانات تواصل العملاء» عشان تشوف الموبايل والعنوان'}</div></div>`;
+      : `<div class="panel" style="margin-bottom:14px"><div class="bar"><b>بيانات التواصل</b></div><div style="padding:12px 14px" class="muted">${canSeeContact ? 'مفيش بيانات تواصل مسجلة على الطلب — راجع ملف العميل' : 'محتاج صلاحية عرض الطلبات عشان تشوف الموبايل والعنوان'}</div></div>`;
     /* واتساب للعميل: نفس نص الطلب المعتمد (v1) من ordertext.js — مصدر واحد مع الموقع، مش نسخة تانية */
     const waText = (function(){
       try{
