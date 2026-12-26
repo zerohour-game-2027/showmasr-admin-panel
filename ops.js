@@ -98,6 +98,8 @@ async function orderOpen(id) {
     ]);
     const o = (orows && orows[0]) || null;
     if (!o) throw new Error('الطلب مش موجود');
+    /* 1.12.231: صورة العميل جنب اسمه في تفاصيل الطلب */
+    const _avk = o.user_id ? await custAvatarKey(o.user_id) : null;
     const contact = (crows && crows[0]) || null;
     let items = irows || [];
     if (!items.length) { try { items = await api('/rest/v1/order_items?select=*&order_id=eq.' + encodeURIComponent(id) + '&order=position.asc'); } catch (e) { items = []; } }
@@ -148,7 +150,7 @@ async function orderOpen(id) {
       <div class="muted" id="waCopyMsg" style="margin-top:8px;font-size:12px"></div></div></div>`;
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
-        <div class="field"><label>العميل</label><div><b>${o.user_id ? esc(custName(o.user_id)) : '<span class="pill info">زائر</span> ' + esc(o.customer_name || 'بدون اسم')}</b></div></div>
+        <div class="field"><label>العميل</label><div>${o.user_id ? `<span style="display:inline-flex;align-items:center;gap:8px">${avImg(_avk)}<b>${esc(custName(o.user_id))}</b></span>` : '<b><span class="pill info">زائر</span> ' + esc(o.customer_name || 'بدون اسم') + '</b>'}</div></div>
         <div class="field"><label>تاريخ الطلب</label><div>${dt(o.created_at)}</div></div>
         <div class="field"><label>الحالة</label><div id="curStatus">${stPill(o.status)}</div></div>
         <div class="field"><label>المصدر</label><div id="srcLine" style="font-size:12.5px;line-height:1.8">${esc(o.src_line || ('حملة: ' + (o.src_campaign || 'مباشر')))}</div></div>

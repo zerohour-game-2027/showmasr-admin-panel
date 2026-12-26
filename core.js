@@ -11,6 +11,16 @@ const S = { sess: null, profile: null, perms: [], role: null, page: '', query: {
 /* ---------- tiny helpers ---------- */
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* 1.12.231: صورة العميل من نفس البكت اللي الموقع والتطبيق بيكتبوا فيه (sm_profiles.avatar_key) */
+const AVURL = (k) => 'https://lxurfcqzxcszkodlatls.supabase.co/storage/v1/object/public/avatars/' + encodeURIComponent(String(k)) + '.jpg';
+async function custAvatarKey(uid) {
+  if (!uid) return null;
+  try {
+    const r = await api('/rest/v1/sm_profiles?select=avatar_key&user_id=eq.' + encodeURIComponent(uid));
+    return (r && r[0] && r[0].avatar_key) || null;
+  } catch (e) { return null; }
+}
+const avImg = (k, sz) => k ? `<img src="${AVURL(k)}" alt="" loading="lazy" style="width:${sz || 34}px;height:${sz || 34}px;border-radius:50%;object-fit:cover;border:1px solid var(--line);vertical-align:middle">` : '';
 const money = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const dt = (s) => { if (!s) return '—'; const d = new Date(s); if (isNaN(d)) return '—'; return d.toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }); };
 const dOnly = (s) => { if (!s) return '—'; const d = new Date(s); return isNaN(d) ? '—' : d.toLocaleDateString('ar-EG'); };
