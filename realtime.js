@@ -104,6 +104,7 @@ function onSupportRow(rec) {
   /* المحادثة المفتوحة: الرسالة تتضاف جوّاها على طول (العميل أو أي موظف تاني) */
   if (typeof window.__threadLive === 'function') { try { window.__threadLive(rec); } catch (e) { } }
   if (typeof window.__supportLive === 'function') window.__supportLive(rec, mine);
+  try { if (window.__notifRefresh) window.__notifRefresh(); } catch (e) { }
 }
 
 /* العداد الأحمر = عدد الرسايل غير المقروءة من السيرفر، مش عدد الرسايل اللي وصلت وإنت واقف */

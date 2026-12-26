@@ -70,6 +70,8 @@ VIEWS.orders = {
     $('#ostatus').onchange = () => { status = $('#ostatus').value; page = 0; load(); };
     $('#oq').oninput = () => { clearTimeout(window.__oqT); window.__oqT = setTimeout(() => { q = $('#oq').value.trim(); page = 0; load(); }, 350); };
     $('#onew').onclick = () => orderCreate();
+    /* إشعار طلب بيفتح الطلب نفسه على طول */
+    if (S.query && S.query.open) { try { orderOpen(S.query.open); } catch (e) { } }
     /* عدّاد الحملات: كل حملة بعدد عملائها وطلباتها (من admin_src_stats) */
     async function loadCamps(){
       try{
@@ -411,6 +413,15 @@ VIEWS.support = {
         renderNav();
         document.title = SUPPORT_UNREAD ? '(' + SUPPORT_UNREAD + ') ' + BASE_TITLE : BASE_TITLE;
         const only = $('#sOpenOnly').checked;
+    /* إشعار دعم بيفتح المحادثة الصح بالـsession_id */
+    if (S.query && S.query.session && !window.__openedSession) {
+      window.__openedSession = true;
+      try {
+        const rows = await api('/rest/v1/sm_support_sessions?select=id,user_id,customer_name&id=eq.' + encodeURIComponent(S.query.session));
+        const s = (rows || [])[0];
+        if (s) supportOpen(s.user_id, s.id, s.customer_name || undefined);
+      } catch (e) { }
+    }
         const rows = threads.filter(t => !only || !t.closed_at);
         /* نوع التذكرة (طلب/شكوى) ممكن ميجيش في admin_support_threads — بنجيبه من الجلسات */
         const _kinds = {};
@@ -562,6 +573,8 @@ async function supportOpen(userId, sessionId, whoName) {
         <button class="btn primary" id="sendReply">إرسال</button>
         <button class="btn" id="langBtn"></button>
         <button class="btn" id="sAllow" title="الإذن للمحادثة دي بس، وبيموت مع قفلها">رفع الصور في المحادثة دي: <b id="sAllowState">…</b></button>
+        <button class="btn" id="sAttach" style="display:none" title="إرفاق ملف للعميل">📎 مرفق</button>
+        <input type="file" id="sAttachFile" style="display:none">
         <button class="btn" id="sClose" style="color:#b42318;border-color:#fda29b">إنهاء المحادثة</button>
         <div style="flex:1"></div>
         <span class="muted" style="font-size:11.5px">Ctrl+Enter</span></div>`;
@@ -609,11 +622,45 @@ async function supportOpen(userId, sessionId, whoName) {
           /* الإذن بيتمسك بمحادثة واحدة عن طريق الدالة، عشان المحادثة المقفولة تترفض
              ويتسجل مين فتح الإذن في admin_audit */
           await rpc('admin_set_session_attach',{p_session:sessionId,p_on:want});
-          cur=want; await paint(); toast(want?'العميل هيشوف زرار الرفع في المحادثة دي':'اتقفل رفع الصور في المحادثة دي','ok');
+          cur=want; await paint(); if (typeof window.__paintAttach === 'function') window.__paintAttach(); toast(want?'العميل هيشوف زرار الرفع في المحادثة دي':'اتقفل رفع الصور في المحادثة دي','ok');
         }catch(e){ await paint(); toast('مش قادر أغيّر الإذن: '+(e.message||e),'bad'); }
         btn.disabled=false;
       };
       paint();
+    })();
+    /* زرار المرفق: بيظهر بس لما الجلسة نفسها مسموح لها بالمرفقات (مش فلاج على الحساب) */
+    (function(){
+      var ab = m.foot.querySelector('#sAttach'), ai = m.foot.querySelector('#sAttachFile');
+      if (!ab || !ai || !sessionId) return;
+      async function paintAttach(){
+        var ok=false;
+        try { var rows = await api('/rest/v1/sm_support_sessions?select=allow_attachments&id=eq.' + encodeURIComponent(sessionId)); ok = !!(rows && rows[0] && rows[0].allow_attachments); } catch(e) {}
+        ab.style.display = ok ? '' : 'none';
+      }
+      paintAttach();
+      window.__paintAttach = paintAttach;
+      ab.onclick = function(){ ai.click(); };
+      ai.onchange = async function(){
+        var f = ai.files && ai.files[0]; if (!f) return;
+        var name = f.name || 'file';
+        var path = String(sessionId) + '/' + Date.now().toString(36) + '-' + name.replace(/[^\w.\-\u0600-\u06FF]+/g, '_').slice(-60);
+        ab.disabled = true;
+        try {
+          var up = await fetch(SB + '/storage/v1/object/support-files/' + path.split('/').map(encodeURIComponent).join('/'), {
+            method: 'POST',
+            headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' },
+            body: f
+          });
+          if (!up.ok) throw new Error((await up.text()).slice(0, 140));
+          var payload = { user_id: userId, sender: 'admin', body: '📎 ' + name, session_id: sessionId, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false, source: 'site', attachment: path, attachment_name: name };
+          if (HAS_REPLY_LANG) payload.reply_lang = targetLang || 'ar';
+          var made = await api('/rest/v1/support_messages', { method: 'POST', prefer: 'return=representation', body: payload });
+          var rec = Array.isArray(made) ? made[0] : made;
+          if (rec && rec.id != null && typeof window.__threadLive === 'function') window.__threadLive(rec);
+          toast('اترفع واتبعت', 'ok');
+        } catch (e) { toast('الرفع فشل: ' + (e.message || e), 'bad'); }
+        finally { ab.disabled = false; ai.value = ''; }
+      };
     })();
     /* المرفقات: البكت خاص، بنطلّع رابط موقّع مؤقت وقت الفتح */
     m.body.addEventListener('click', async function(ev){

@@ -243,6 +243,7 @@ function showApp() {
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
   renderNav(); route();
   startRealtime();
+  try { if (typeof notifMount === 'function') notifMount(); } catch (e) { }
 }
 function setTitle(t) { $('#pageTitle').textContent = t; }
 
