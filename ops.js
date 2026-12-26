@@ -266,7 +266,22 @@ async function orderOpen(id) {
                       : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحدّث الحالة')), 'bad');
       }
     };
-    async function reopen() { m.close(); orderOpen(id); }
+    async function reopen() {
+      /* بنرجّع نفس الدرج لنفس المكان: بنحفظ السكرول (الداخلي والصفحة) وبعد الرسم بنرجّعه،
+         فالمستخدم ميحسّش إن الصفحة اتعملها ريفريش */
+      const sc = m.bg.querySelector('.modal'), mb2 = m.bg.querySelector('.mb');
+      const yBox = sc ? sc.scrollTop : 0, yBody = mb2 ? mb2.scrollTop : 0, yWin = window.scrollY;
+      m.close();
+      await orderOpen(id);
+      requestAnimationFrame(() => {
+        const nb = document.querySelector('#modalRoot .modal-bg:last-of-type');
+        if (!nb) return;
+        const ns = nb.querySelector('.modal'), nbb = nb.querySelector('.mb');
+        if (ns) ns.scrollTop = yBox;
+        if (nbb) nbb.scrollTop = yBody;
+        try { window.scrollTo(0, yWin); } catch (e) {}
+      });
+    }
     const refreshOrderTotals = async () => {
       try {
         const all = await api('/rest/v1/order_items?select=line_total,print_price,design_fee,cancelled_at&order_id=eq.' + encodeURIComponent(id)) || [];
