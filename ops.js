@@ -95,7 +95,7 @@ async function orderOpen(id) {
     /* التلاتة مع بعض بدل أربع لفّات ورا بعض — الدرج كان بيفضل «جاري التحميل…» */
     const [orows, crows, irows] = await Promise.all([
       api('/rest/v1/orders?select=*&id=eq.' + encodeURIComponent(id)),
-      api('/rest/v1/sm_order_contact?select=*&order_id=eq.' + encodeURIComponent(id)).catch(() => []),
+      rpc('admin_order_contact', { p_order: id }).then(r => (r && r.ok ? [{ phone: r.phone, address: r.address }] : [])).catch(() => []),
       api('/rest/v1/order_items?select=*&order_id=eq.' + encodeURIComponent(id) + '&order=position.asc').catch(() => [])
     ]);
     const o = (orows && orows[0]) || null;
