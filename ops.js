@@ -190,6 +190,7 @@ async function orderOpen(id) {
           </select></div>
           <div class="field"><label>مبلغ الشحن</label><input id="smShip" type="number" step="any" value="${o.shipping_amount == null ? '' : o.shipping_amount}"></div>
           <div class="field"><label>تكلفة الطباعة</label><input id="smPrint" type="number" step="any" value="${o.print_total == null ? '' : o.print_total}"></div>
+          <div class="field"><label>تكلفة التصميم</label><input id="smDesign" type="number" step="any" value="${o.design_total == null ? '' : o.design_total}"></div>
         </div>
         <button class="btn primary sm" id="smSaveInv" style="margin-top:8px">حفظ الفاتورة</button>
       </div>
@@ -322,16 +323,18 @@ async function orderOpen(id) {
       } catch (e) { $('#smPaid').textContent = 'مش قادر أقرأ المدفوعات'; }
     }
     $('#smSaveInv').onclick = async () => {
-      const body = {
-        shipping_method: $('#smMethod').value || null,
-        shipping_amount: $('#smShip').value === '' ? null : Number($('#smShip').value),
-        print_total: $('#smPrint').value === '' ? null : Number($('#smPrint').value)
-      };
+      const num = (v) => (v === '' || v == null ? null : Number(v));
+      const p_method = $('#smMethod').value || null;
+      const p_shipping = num($('#smShip').value);
+      const p_print = num($('#smPrint').value);
+      const p_design = num($('#smDesign').value);
       try {
-        await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body, prefer: 'return=representation' });
-        o.shipping_method = body.shipping_method; o.shipping_amount = body.shipping_amount; o.print_total = body.print_total;
+        /* نفس مسار التطبيق: sm_order_save_invoice (تحقق orders_update + إعادة حساب + JSON الفاتورة) */
+        const j = await rpc('sm_order_save_invoice', { p_order: id, p_print: p_print, p_design: p_design, p_shipping: p_shipping, p_method: p_method });
+        o.shipping_method = p_method; o.shipping_amount = p_shipping; o.print_total = p_print; o.design_total = p_design;
+        if (j && j.subtotal != null) o.subtotal = j.subtotal;
         toast('اتحفظت الفاتورة', 'ok'); await reopen();
-        await audit('order_invoice', 'شحن: ' + (body.shipping_method || '—') + ' · ' + (body.shipping_amount == null ? '—' : money(body.shipping_amount)) + ' · طباعة ' + (body.print_total == null ? '—' : money(body.print_total)));
+        await audit('order_invoice', 'شحن: ' + (p_method || '—') + ' · ' + (p_shipping == null ? '—' : money(p_shipping)) + ' · طباعة ' + (p_print == null ? '—' : money(p_print)) + ' · تصميم ' + (p_design == null ? '—' : money(p_design)));
         await loadPaid();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
     };
