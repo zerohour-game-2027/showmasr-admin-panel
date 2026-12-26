@@ -291,6 +291,19 @@ function confirmBox(msg, onYes, yesLabel) {
 
 /* ---------- router ---------- */
 const VIEWS = {};
+/* بوابة صلاحية الشاشات: كل شاشة ليها صلاحية من قايمة التنقل أو من كروت «الإدارة» */
+const VIEW_PERM_EXTRA = { categories: 'products_edit', errorsapp: 'orders_view' };
+function viewPerm(id) {
+  try {
+    const n = (typeof NAV !== 'undefined' ? NAV : []).find(x => x.id === id);
+    if (n) return n.perm ? { perm: n.perm } : null;
+    const items = [].concat(typeof MORE_ITEMS !== 'undefined' ? MORE_ITEMS : [], typeof WEB_ITEMS !== 'undefined' ? WEB_ITEMS : []);
+    const it = items.find(x => x.id === id);
+    if (it) return { perm: it.perm || null, ownerOnly: !!it.ownerOnly };
+    if (VIEW_PERM_EXTRA[id]) return { perm: VIEW_PERM_EXTRA[id] };
+  } catch (e) {}
+  return null;
+}
 function route() {
   if (window.__pageTimer) { clearInterval(window.__pageTimer); window.__pageTimer = null; }
   window.__supportLive = null; window.__threadLive = null;
@@ -298,7 +311,16 @@ function route() {
   try { const mr = $('#modalRoot'); if (mr) mr.querySelectorAll('.modal-bg').forEach(function (m) { m.remove(); }); } catch (e) {}
   const h = (location.hash || '#/dashboard').replace(/^#\//, '');
   const [page, qs] = h.split('?');
-  const id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
+  let id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
+  /* مفيش شاشة بتفتح من غير صلاحيتها — حتى لو حد كتب الرابط بإيده */
+  const need = viewPerm(id);
+  if (need && ((need.perm && !can(need.perm)) || (need.ownerOnly && S.role !== 'owner'))) {
+    const first = (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
+    toast('الشاشة دي محتاجة صلاحية مش متاحة في حسابك', 'bad');
+    if (location.hash !== '#/' + first) { location.hash = '#/' + first; }
+    else { S.page = first; renderNav(); }
+    return;
+  }
   S.page = id; S.query = {};
 
   if (qs) qs.split('&').forEach(kv => { const [k, v] = kv.split('='); S.query[decodeURIComponent(k)] = decodeURIComponent(v || ''); });
