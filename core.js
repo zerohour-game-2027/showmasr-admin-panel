@@ -120,11 +120,28 @@ async function api(path, opt) {
     const err = new Error(arErr(msg, r.status, path)); err.status = r.status; err.raw = msg; err.body = j; throw err;
   }
   if (opt.count) return { rows: j || [], total: Number((r.headers.get('content-range') || '').split('/')[1] || 0) };
-  if (opt.method === 'PATCH' && Array.isArray(j) && j.length === 0) {
-    const e = new Error('مفيش صف اتغير — يا إما مش عندك صلاحية تعديله، يا إما السجل مش موجود'); e.status = 403; throw e;
-  }
-  if (opt.method === 'DELETE' && Array.isArray(j) && j.length === 0) {
-    const e = new Error('مفيش صف اتحذف — يا إما مش موجود، يا إما مش عندك صلاحية حذفه'); e.status = 403; throw e;
+  if ((opt.method === 'PATCH' || opt.method === 'DELETE') && Array.isArray(j) && j.length === 0) {
+    /* مفيش صف اتغير/اتحذف. السبب الحقيقي مش واحد: يا السجل مش موجود أصلاً، يا RLS منعه.
+       بنسأل الداتا: لو السجل مش موجود خلاص يبقى مفيش حاجة تتعمل (نجاح)، ولو لسه موجود يبقى الصلاحية. */
+    if (opt.allowEmpty) return j;
+    let still = null;
+    try {
+      const qi = path.indexOf('?');
+      const base = qi >= 0 ? path.slice(0, qi) : path;
+      const qs = qi >= 0 ? path.slice(qi + 1) : '';
+      const hp = { apikey: KEY, 'Content-Type': 'application/json' };
+      if (S.sess && S.sess.access_token) hp.Authorization = 'Bearer ' + S.sess.access_token;
+      const rp = await fetch(SB + base + '?select=*' + (qs ? '&' + qs : ''), { headers: hp });
+      const jp = await rp.json().catch(() => null);
+      if (Array.isArray(jp)) still = jp.length;
+    } catch (e) { still = null; }
+    if (still === 0) return j;
+    const verb = opt.method === 'DELETE' ? 'حذفه' : 'تعديله';
+    const what = opt.method === 'DELETE' ? 'اتحذفش' : 'اتغيرش';
+    const e = new Error(still === null
+      ? 'الصف ' + what + ' — مش قادرين نتأكد السبب دلوقتي، حدّث الصفحة وجرّب تاني'
+      : 'السجل لسه موجود، والصلاحية منعت ' + verb + ' — الحساب ده مش معاه صلاحية كفاية');
+    e.status = 403; throw e;
   }
   return j;
 }

@@ -760,7 +760,7 @@ async function productEditor(id, presetCat, presetParent) {
         const existing = id ? await api('/rest/v1/product_materials?select=id&product_id=eq.' + encodeURIComponent(pid)).catch(() => []) : [];
         const keep = mats.filter(x => x.id).map(x => x.id);
         for (const dead of (existing || []).filter(x => keep.indexOf(x.id) < 0)) {
-          await api('/rest/v1/product_materials?id=eq.' + encodeURIComponent(dead.id), { method: 'DELETE', prefer: 'return=minimal' });
+          await api('/rest/v1/product_materials?id=eq.' + encodeURIComponent(dead.id), { method: 'DELETE', prefer: 'return=minimal', allowEmpty: true });
         }
         for (const mm of mats) {
           const row = Object.assign({}, mm, { product_id: pid });
@@ -775,8 +775,9 @@ async function productEditor(id, presetCat, presetParent) {
   };
   if (id) $('#pDel').onclick = () => confirmBox('حذف المنتج نهائيًا؟', async () => {
     try {
-      await api('/rest/v1/product_materials?product_id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal' });
+      /* المنتج الأول — هو اللي بيفشل لو الصلاحية ناقصة. المواد تنضيف بعده، وممكن تكون مش موجودة أصلاً. */
       await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal' });
+      await api('/rest/v1/product_materials?product_id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal', allowEmpty: true });
       m.close(); toast('اتحذف', 'ok'); route();
     } catch (e) { toast('الحذف فشل: ' + e.message, 'bad'); }
   }, 'حذف');
