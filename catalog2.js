@@ -66,9 +66,10 @@ VIEWS.categories = {
           box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>الكود</th><th>ترتيب</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
             rows.map(r => `<tr><td><b>${esc(r.name)}</b>${r.description ? `<div class="muted" style="font-size:12px;line-height:1.7;max-width:340px">${esc(String(r.description).slice(0,90))}${String(r.description).length > 90 ? '…' : ''}</div>` : ''}</td><td class="mono">${esc(r.id)}</td><td class="num">${r.sort == null ? '' : r.sort}</td>
               <td>${r.visible ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</td>
-              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
+              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button><button class="btn sm danger" data-cdel="${esc(r.id)}">حذف</button></td></tr>`).join('') + '</tbody></table>'
             : '<div class="empty">مفيش أقسام</div>';
           box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => catEdit(rows.find(x => x.id === b.getAttribute('data-e'))));
+          box.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => catDelete(rows.find(x => x.id === b.getAttribute('data-cdel'))));
         } catch (e) { showErr(box, e); }
       },
       onAdd: () => catEdit(null)
@@ -110,16 +111,65 @@ VIEWS.categories = {
             api('/rest/v1/categories?select=id,name&order=sort.asc')
           ]);
           box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>القسم</th><th>ترتيب</th><th>مفعّل</th><th></th></tr></thead><tbody>` +
-            rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted mono">${esc(r.id)}</div>${r.description ? `<div class="muted" style="font-size:12px;line-height:1.7;max-width:340px">${esc(String(r.description).slice(0,90))}${String(r.description).length > 90 ? '…' : ''}</div>` : ''}</td><td>${esc(r.cat || '')}</td>
+            rows.map(r => {
+              /* عمود «القسم» بيعرض اسم القسم الحالي مش الكود القديم — الاسم ممكن يتغيّر والكود ثابت */
+              const catRow = cats.find(x => x.id === r.cat);
+              const catTxt = catRow ? esc(catRow.name) + (catRow.name !== r.cat ? `<div class="muted mono" style="font-size:11px">${esc(r.cat)}</div>` : '')
+                                     : (r.cat ? esc(r.cat) + ' <span class="pill warn">قسم مش موجود</span>' : '<span class="muted">—</span>');
+              return `<tr><td><b>${esc(r.name)}</b><div class="muted mono">${esc(r.id)}</div>${r.description ? `<div class="muted" style="font-size:12px;line-height:1.7;max-width:340px">${esc(String(r.description).slice(0,90))}${String(r.description).length > 90 ? '…' : ''}</div>` : ''}</td><td>${catTxt}</td>
               <td class="num">${r.sort == null ? '' : r.sort}</td>
               <td>${r.active ? '<span class="pill ok">مفعّل</span>' : '<span class="pill">مخفي</span>'}</td>
-              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button></td></tr>`).join('') + '</tbody></table>'
+              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button><button class="btn sm danger" data-gdel="${esc(r.id)}">حذف</button></td></tr>`;
+            }).join('') + '</tbody></table>'
             : '<div class="empty">مفيش فئات</div>';
           box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => grpEdit(rows.find(x => x.id === b.getAttribute('data-e')), cats));
+          box.querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => grpDelete(rows.find(x => x.id === b.getAttribute('data-gdel'))));
         } catch (e) { showErr(box, e); }
       },
       onAdd: async () => grpEdit(null, await api('/rest/v1/categories?select=id,name&order=sort.asc'))
     });
+    /* حذف قسم: ممنوع لو عليه فئات فرعية أو منتجات — بنقول الأرقام بدل ما نسيب منتجات معلّقة.
+       الحذف نفسه بتأكيد، وبيتمسح صف واحد بس. */
+    async function catDelete(row) {
+      if (!row) return;
+      let gN = 0, pN = 0;
+      try {
+        const gs = await api('/rest/v1/product_groups?select=id&cat=eq.' + encodeURIComponent(row.id));
+        gN = (gs || []).length;
+        const ps = await api('/rest/v1/products?select=id&cat=eq.' + encodeURIComponent(row.id) + '&limit=1000');
+        pN = (ps || []).length;
+      } catch (e) { toast('مش قادر أتأكد من استخدامات القسم — جرّب تاني', 'bad'); return; }
+      if (gN || pN) {
+        toast('مش هينفع نحذف «' + row.name + '»: عليه ' + gN + ' فئة فرعية و' + pN + ' منتج. انقلهم لقسم تاني الأول.', 'bad');
+        return;
+      }
+      confirmBox('هتحذف القسم «' + row.name + '» نهائيًا؟ مش هيظهر في الموقع ولا التطبيق، والخطوة دي مش بترجع.', async () => {
+        try {
+          await api('/rest/v1/categories?id=eq.' + encodeURIComponent(row.id), { method: 'DELETE', prefer: 'return=minimal' });
+          toast('اتحذف القسم', 'ok'); CATS.list = []; c.load(); g.load();
+        } catch (e) { toast('الحذف فشل: ' + e.message, 'bad'); }
+      });
+    }
+    /* حذف فئة فرعية: ممنوع لو عليها منتجات */
+    async function grpDelete(row) {
+      if (!row) return;
+      let pN = 0;
+      try {
+        const ps = await api('/rest/v1/products?select=id&group_id=eq.' + encodeURIComponent(row.id) + '&limit=1000');
+        pN = (ps || []).length;
+      } catch (e) { toast('مش قادر أتأكد من منتجات الفئة — جرّب تاني', 'bad'); return; }
+      if (pN) {
+        toast('مش هينفع نحذف «' + row.name + '»: عليها ' + pN + ' منتج. انقلهم لفئة تانية الأول.', 'bad');
+        return;
+      }
+      confirmBox('هتحذف الفئة «' + row.name + '» نهائيًا؟ الخطوة دي مش بترجع.', async () => {
+        try {
+          await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'DELETE', prefer: 'return=minimal' });
+          toast('اتحذفت الفئة', 'ok'); CATS.groups = []; g.load(); c.load();
+        } catch (e) { toast('الحذف فشل: ' + e.message, 'bad'); }
+      });
+    }
+
     function grpEdit(row, cats) {
       const m = modal({ title: row ? 'تعديل فئة' : 'فئة جديدة' });
       m.body.innerHTML = `<div class="grid2">
