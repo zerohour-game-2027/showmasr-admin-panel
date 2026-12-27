@@ -875,9 +875,13 @@ async function productEditor(id, presetCat, presetParent) {
         const back = await api('/rest/v1/products?select=*&id=eq.' + encodeURIComponent(pid));
         const got = Array.isArray(back) ? back[0] : null;
         if (got) {
+          const emptyish = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
           diffFields = Object.keys(body).filter(k => {
             if (['images', 'images_clean', 'description', 'tiers', 'qty_discounts', 'print_grid', 'print_overlap_grid', 'opt1', 'opt2'].indexOf(k) >= 0) return false;
             const a = body[k], b = got[k];
+            /* فاضي = فاضي: [] وnull نفس المعنى في الداتابيز، مش فرق يستاهل تحذير */
+            if (emptyish(a) && emptyish(b)) return false;
+            if (Array.isArray(a) && Array.isArray(b)) return JSON.stringify(a.slice().sort()) !== JSON.stringify(b.slice().sort());
             if (a === null || b === null) return (a === null) !== (b === null);
             if (typeof a === 'number' || typeof b === 'number') return Number(a) !== Number(b);
             if (typeof a === 'boolean' || typeof b === 'boolean') return !!a !== !!b;
