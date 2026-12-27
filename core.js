@@ -2,7 +2,7 @@
 const SB = 'https://lxurfcqzxcszkodlatls.supabase.co';
 const KEY = 'sb_publishable_pRIdHqwCRDPJC40oVQmKSA_w5eqfly6';
 const SKEY = 'sm_admin_panel_sess_v1';
-const BUCKET_IMAGES = SB + '/storage/v1/object/public/product-images/';
+const BUCKET_IMAGES = 'https://showmasr.com/img/';
 const BUCKET_ADS = SB + '/storage/v1/object/public/ads/';
 const UPLOAD_BASE = SB + '/storage/v1/object/';
 
@@ -56,7 +56,7 @@ const S = { sess: null, profile: null, perms: [], role: null, page: '', query: {
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* 1.12.231: صورة العميل من نفس البكت اللي الموقع والتطبيق بيكتبوا فيه (sm_profiles.avatar_key) */
-const AVURL = (k) => 'https://lxurfcqzxcszkodlatls.supabase.co/storage/v1/object/public/avatars/' + encodeURIComponent(String(k)) + '.jpg';
+const AVURL = (k) => { const s = String(k == null ? '' : k); if (!s) return ''; return /^https?:\/\//i.test(s) ? s : 'https://showmasr.com' + (s.charAt(0) === '/' ? s : '/' + s); };
 async function custAvatarKey(uid) {
   if (!uid) return null;
   try {
