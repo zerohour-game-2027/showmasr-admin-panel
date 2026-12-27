@@ -1,5 +1,52 @@
 /* ShowMasr admin panel — categories, product groups, ads, platforms */
 
+/* رفع صورة القسم/الفئة: مفتاح ASCII مولّد (اسم القسم عربي — ومفاتيح التخزين العربية بتترفض)
+   + معاينة + خطأ ظاهر جوه الفورم بدل توست بيطير. */
+function imgPicker(o) {
+  const inp = $('#' + o.input), btn = $('#' + o.btn), fi = $('#' + o.file), prev = $('#' + o.prev), err = $('#' + o.err);
+  if (!inp || !btn || !fi) return;
+  const paint = () => {
+    const v = (inp.value || '').trim();
+    if (prev) prev.innerHTML = v ? `<img src="${esc(v)}" alt="" style="max-width:200px;max-height:200px;border-radius:10px;border:1px solid var(--line);object-fit:cover">` : '<span class="muted" style="font-size:12px">مفيش صورة</span>';
+  };
+  paint();
+  inp.onchange = paint;
+  btn.onclick = () => fi.click();
+  fi.onchange = async () => {
+    const f = fi.files && fi.files[0]; if (!f) return;
+    if (err) { err.style.display = 'none'; err.textContent = ''; }
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'بيرفع…';
+    try {
+      if (!/^image\//.test(f.type || '')) throw new Error('الملف لازم يكون صورة (JPG أو PNG).');
+      const out = await smProcess(f, 1080, 0.85);
+      const key = storageKey(o.prefix, '.jpg', typeof o.seed === 'function' ? o.seed() : o.seed);
+      const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(key), {
+        method: 'POST',
+        headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
+        body: out.clean
+      });
+      if (!r.ok) throw new Error(upErrMsg(r.status, await r.text()));
+      inp.value = BUCKET_IMAGES + encodeURIComponent(key);
+      paint();
+      toast('الصورة اترفعت — متنساش تحفظ', 'ok');
+    } catch (e) {
+      const m = String(e.message || e);
+      if (err) { err.style.display = ''; err.textContent = 'الصورة مش اترفعت: ' + m; }
+      else toast('الصورة مش اترفعت: ' + m, 'bad');
+    } finally { btn.disabled = false; btn.textContent = old; fi.value = ''; }
+  };
+}
+function imgFieldHtml(ids, value) {
+  return `<div class="field" style="grid-column:1/-1"><label>الصورة</label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="${ids.input}" dir="ltr" value="${esc(value || '')}" placeholder="https://…" style="flex:1;min-width:200px">
+      <input type="file" id="${ids.file}" accept="image/*" style="display:none">
+      <button class="btn sm" type="button" id="${ids.btn}">ارفع صورة</button>
+    </div>
+    <div id="${ids.prev}" style="margin-top:8px"></div>
+    <div class="err-box" id="${ids.err}" style="display:none;margin:8px 0 0"></div></div>`;
+}
+
 /* ---------- shared: simple table view helper ---------- */
 function simpleTable(el, opts) {
   el.innerHTML = `<div class="panel"><div class="bar"><b>${esc(opts.title)}</b><div class="sp"></div><button class="btn primary" data-add>${esc(opts.addLabel || '+ جديد')}</button></div><div data-tbl></div></div>`;
@@ -37,10 +84,11 @@ VIEWS.categories = {
         <div class="field" style="grid-column:1/-1"><label>الوصف (بيظهر تحت اسم القسم في الموقع)</label><textarea id="c_desc" rows="3" placeholder="سيبه فاضي لو مش عايز وصف يظهر">${esc(row && row.description ? row.description : '')}</textarea></div>
         <div class="field"><label>الكود (id)</label><input id="c_id" value="${esc(row ? row.id : 'هيتكتب زي الاسم بالظبط')}" disabled></div>
         <div class="field"><label>الترتيب</label><input id="c_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
-        <div class="field"><label>صورة القسم</label><input id="c_img" value="${esc(row && row.image_url ? row.image_url : '')}" dir="ltr"></div>
+        ${imgFieldHtml({ input: 'c_img', btn: 'c_imgbtn', file: 'c_imgfile', prev: 'c_imgprev', err: 'c_imgerr' }, row && row.image_url)}
       </div>
       ${row ? '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">تنبيه: المنتجات مخزّنة باسم القسم نفسه، فتغيير الاسم هنا مش بيعيد تسمية المنتجات القديمة — الأفضل تسيب الاسم زي ما هو وتغيّر الصورة أو الترتيب.</div>'
         : '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">كود القسم بيتكتب زي الاسم بالظبط، عشان المنتج يتخزن بنفس القسم اللي تطبيق الإدارة والتطبيق بيقراه. الأقسام الثلاثة الأساسية (تغليف · طباعة · دعاية) هي اللي تطبيق الإدارة بيعرضها في اختيار القسم.</div>'}<label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
+      imgPicker({ input: 'c_img', btn: 'c_imgbtn', file: 'c_imgfile', prev: 'c_imgprev', err: 'c_imgerr', prefix: 'cat', seed: () => (row && row.id) || $('#c_name').value || 'new' });
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {
@@ -84,8 +132,9 @@ VIEWS.categories = {
         <div class="field"><label>الكود (id)</label><input id="g_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''} placeholder="g-..."></div>
         <div class="field"><label>القسم</label><select id="g_cat">${cats.map(x => `<option value="${esc(x.id)}" ${row && row.cat === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
         <div class="field"><label>الترتيب</label><input id="g_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
-        <div class="field"><label>صورة الفئة</label><input id="g_img" value="${esc(row && row.image_url ? row.image_url : '')}" dir="ltr"></div>
+        ${imgFieldHtml({ input: 'g_img', btn: 'g_imgbtn', file: 'g_imgfile', prev: 'g_imgprev', err: 'g_imgerr' }, row && row.image_url)}
       </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="g_act" ${!row || row.active ? 'checked' : ''}> مفعّل</label>`;
+      imgPicker({ input: 'g_img', btn: 'g_imgbtn', file: 'g_imgfile', prev: 'g_imgprev', err: 'g_imgerr', prefix: 'grp', seed: () => (row && row.id) || $('#g_id').value || $('#g_name').value || 'new' });
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {

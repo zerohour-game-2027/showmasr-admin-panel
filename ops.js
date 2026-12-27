@@ -709,7 +709,10 @@ async function supportOpen(userId, sessionId, whoName) {
       ai.onchange = async function(){
         var f = ai.files && ai.files[0]; if (!f) return;
         var name = f.name || 'file';
-        var path = String(sessionId) + '/' + Date.now().toString(36) + '-' + name.replace(/[^\w.\-\u0600-\u06FF]+/g, '_').slice(-60);
+        /* المفتاح لازم يبقى ASCII: العربي والمسافات في اسم الملف بيرفضهم التخزين («Invalid key»).
+           الاسم الأصلي بيتحفظ زي ما هو في attachment_name للعرض. */
+        var extm = (name.match(/\.[A-Za-z0-9]{1,6}$/) || [''])[0].toLowerCase();
+        var path = String(sessionId) + '/' + Date.now().toString(36) + '-' + storageKey('f', extm, name.replace(/\.[A-Za-z0-9]{1,6}$/, ''));
         ab.disabled = true;
         try {
           var up = await fetch(SB + '/storage/v1/object/support-files/' + path.split('/').map(encodeURIComponent).join('/'), {
@@ -717,7 +720,7 @@ async function supportOpen(userId, sessionId, whoName) {
             headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' },
             body: f
           });
-          if (!up.ok) throw new Error((await up.text()).slice(0, 140));
+          if (!up.ok) throw new Error(upErrMsg(up.status, await up.text()));
           var payload = { user_id: userId, sender: 'admin', body: '📎 ' + name, session_id: sessionId, staff_id: S.sess.user.id, read_by_admin: true, read_by_customer: false, source: 'site', attachment: path, attachment_name: name };
           if (HAS_REPLY_LANG) payload.reply_lang = targetLang || 'ar';
           var made = await api('/rest/v1/support_messages', { method: 'POST', prefer: 'return=representation', body: payload });

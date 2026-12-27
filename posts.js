@@ -131,13 +131,14 @@ VIEWS.posts = {
         const f = ev.target.files && ev.target.files[0]; if (!f) return;
         try {
           const ext = (f.name.match(/\.[A-Za-z0-9]{1,6}$/) || ['.jpg'])[0].toLowerCase();
-          const name = 'posts-' + (m.body.querySelector('#poSlug').value || Date.now().toString(36)) + '-' + Date.now().toString(36) + ext;
+          /* مفتاح ASCII مولّد: السلَج ممكن يكون عربي، واسم الملف العربي بيترفض في التخزين */
+          const name = storageKey('post', ext, m.body.querySelector('#poSlug').value || 'new');
           const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(name), {
             method: 'POST',
             headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' },
             body: f
           });
-          if (!r.ok) throw new Error('رفع الصورة فشل (HTTP ' + r.status + ')');
+          if (!r.ok) throw new Error(upErrMsg(r.status, await r.text()));
           const url = BUCKET_IMAGES + encodeURIComponent(name);
           m.body.querySelector('#poImg').value = url;
           m.body.querySelector('#poImgPrev').innerHTML = `<img src="${esc(url)}" style="max-width:220px;border-radius:10px">`;

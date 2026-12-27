@@ -6,6 +6,23 @@ const BUCKET_IMAGES = SB + '/storage/v1/object/public/product-images/';
 const BUCKET_ADS = SB + '/storage/v1/object/public/ads/';
 const UPLOAD_BASE = SB + '/storage/v1/object/';
 
+/* مفتاح تخزين آمن: Supabase Storage بيرفض أي مفتاح فيه عربي أو مسافات أو رموز («Invalid key»).
+   كل رفع في اللوحة لازم يعدي من هنا — المفتاح إنجليزي/أرقام/شرطات بس، والتفرد من الوقت. */
+function storageKey(prefix, ext, seed) {
+  let s = String(seed == null ? '' : seed).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  if (!s) s = 'x';
+  return (prefix ? prefix + '-' : '') + s + '-' + Date.now().toString(36) + (ext || '.jpg');
+}
+/* رسالة رفع مفهومة بدل نص التخزين الخام */
+function upErrMsg(status, text) {
+  const t = String(text || '');
+  if (/invalid key|invalid_key/i.test(t)) return 'اسم الملف فيه حروف مش مسموحة في التخزين (عربي أو مسافات) — جرّب ترفع تاني.';
+  if (status === 413 || /too large|exceeded the maximum/i.test(t)) return 'الملف كبير أوي — صغّره وجرّب تاني.';
+  if (status === 401 || status === 403 || /policy|permission|unauthor|jwt/i.test(t)) return 'مش مسموح لك ترفع الملفات دي — كلّم مالك الحساب.';
+  if (status === 415 || /mime|content-type/i.test(t)) return 'نوع الملف مش مدعوم — استخدم JPG أو PNG.';
+  return 'الرفع فشل (كود ' + (status || '؟') + ') — جرّب تاني، ولو كرر ابعتلنا الصورة على الدعم.';
+}
+
 const S = { sess: null, profile: null, perms: [], role: null, page: '', query: {} };
 
 /* ---------- tiny helpers ---------- */
