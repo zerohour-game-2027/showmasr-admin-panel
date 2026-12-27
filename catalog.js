@@ -738,6 +738,19 @@ async function productEditor(id, presetCat, presetParent) {
       btn.disabled = false; return;
     }
     try {
+      /* رابط فيديو المنتج: لازم يوتيوب صحيح (watch / youtu.be / shorts / embed / live / كود 11 حرف).
+         قبل كده أي كلام كان بيتحفظ ويطلع المنتج من غير فيديو من غير ما حد يعرف ليه. */
+      const ytRaw = ($('#f_yt') ? $('#f_yt').value.trim() : '');
+      let ytUrl = null;
+      if (ytRaw) {
+        const mm = ytRaw.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{11})/);
+        const vid = mm ? mm[1] : (/^[A-Za-z0-9_-]{11}$/.test(ytRaw) ? ytRaw : '');
+        if (!vid) {
+          showFormErr('رابط الفيديو مش لينك يوتيوب صحيح. الصق رابط زي youtube.com/watch?v=… أو youtu.be/… أو shorts/… (أو كود الفيديو 11 حرف بس).', '#f_yt');
+          throw Object.assign(new Error('رابط الفيديو غلط'), { shown: true });
+        }
+        ytUrl = 'https://www.youtube.com/watch?v=' + vid;
+      }
       const body = {
         name: $('#f_name').value.trim(),
         cat: $('#f_cat').value,
@@ -783,7 +796,7 @@ async function productEditor(id, presetCat, presetParent) {
         images: imgs,
         watermark: wmMode !== 'off',
         watermark_mode: wmMode,
-        youtube_url: $('#f_yt').value.trim() || null,
+        youtube_url: ytUrl,
         video_caption: $('#f_ytcap').value.trim() || null
       };
       if (!body.name) { showFormErr('اسم المنتج مطلوب — الخانة الأولى فوق.', '#f_name'); throw Object.assign(new Error('اسم المنتج مطلوب'), { shown: true }); }
