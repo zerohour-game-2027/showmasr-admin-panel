@@ -54,7 +54,8 @@ async function siteUpload(path, blob) {
   if (!r.ok || !j || !j.ok) throw new Error(upErrMsg(r.status, JSON.stringify(j || {}), j && (j.error || j.message)));
   const saved = String(j.path || '').replace(/^\/+/, '');
   if (!saved) throw new Error('الرفع رجع من غير مسار — جرّب تاني.');
-  return siteImgUrl(saved);
+  /* الدالة بترجّع «img/products/...» (من غير الدومين) — لو حطيناها على siteImgUrl بيطلع img/img/ */
+  return /^https?:\/\//i.test(saved) ? saved : ('https://showmasr.com/' + saved);
 }
 /* اسم ملف إنجليزي مولّد: وقت + عشوائي */
 function siteImgName(ext) {
