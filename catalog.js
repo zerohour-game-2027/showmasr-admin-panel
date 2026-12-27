@@ -88,7 +88,8 @@ VIEWS.products = {
     const prodRefresh = () => {
       if (S.page !== 'products' || tab !== 'list') return;
       if (!document.body.contains(body) || document.querySelector('.modal-bg')) return;
-      drawFolders(body, q);
+      const sc = window.scrollY || document.documentElement.scrollTop || 0;
+      Promise.resolve(drawFolders(body, q)).then(() => { try { window.scrollTo(0, sc); } catch (e) { } }).catch(() => { });
     };
     window.__prodTick = setInterval(prodRefresh, 25000);
     if (window.__prodVis) document.removeEventListener('visibilitychange', window.__prodVis);
@@ -534,9 +535,19 @@ async function productEditor(id, presetCat, presetParent) {
     <button class="btn" type="button" id="kidAdd" style="margin-top:10px">+ إضافة منتج مرفق</button>
   </div>` : ''}
     <button class="btn primary" id="pSave">حفظ المنتج</button>
-    <button class="btn" id="pCancel">إلغاء</button>
+    <button class="btn" id="pCancel">${id ? 'رجوع' : 'إلغاء'}</button>
     ${id ? '<div class="sp" style="flex:1"></div><button class="btn danger" id="pDel">حذف المنتج</button>' : ''}
   </div>`;
+
+  /* لسه محفوظ: بنقول للمستخدم إن القيم اللي في الشاشة دي جاية من السيرفر بعد الحفظ */
+  if (window.__justSaved && String(window.__justSaved) === String(id)) {
+    window.__justSaved = null;
+    const okb = document.createElement('div');
+    okb.className = 'err-box';
+    okb.style.cssText = 'margin:0 0 12px;background:#ecfdf3;border-color:#abefc6;color:#067647';
+    okb.textContent = 'اتحفظ — القيم اللي في الشاشة دي هي اللي رجعت من السيرفر. تدوس «رجوع» ترجع للقايمة زي ما كنت.';
+    m.body.insertBefore(okb, m.body.firstChild);
+  }
 
   /* ---------- رسالة خطأ واضحة جوه الفورم ----------
      التوست لوحده كان بيختفي في ٣ ثواني والدرج طويل، فالمستخدم كان بيحس إن «مفيش حاجة حصلت».
@@ -896,7 +907,10 @@ async function productEditor(id, presetCat, presetParent) {
       } else {
         toast('اتحفظ', 'ok');
       }
-      route();
+      /* مفيش رجوع تلقائي للقايمة: بنعيد فتح نفس المنتج بالقيم اللي رجعت من السيرفر،
+         والقايمة اللي ورا مابتترسمش من جديد فالفلاتر والسكرول زي ما هما */
+      window.__justSaved = pid;
+      try { await productEditor(pid); } catch (e) { window.__justSaved = null; route(); }
       if (removedImgs.length) {
         const sr = await storageRemove('product-images', removedImgs);
         if (!sr.ok) toast('اتحفظ، بس مش قادر أمسح ' + sr.failed.length + ' صورة قديمة من التخزين', 'bad');
