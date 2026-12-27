@@ -133,6 +133,23 @@ function arErr(msg, status, path) {
 }
 
 /* ---------- api ---------- */
+
+/* بعد أي حفظ في الكتالوج: نطلب من الـedge function (catalog-publish) تعيد بناء data/catalog.json على الموقع
+   فورًا — عشان تعديل المنتج يظهر في ثواني مش في دورة البناء. لو الدالة مش منشورة، الطلب بيفشل بصمت
+   والبناء الدوري بيغطيها. */
+let _pubT = null;
+function publishCatalog(){
+  if (_pubT) clearTimeout(_pubT);
+  _pubT = setTimeout(function(){
+    _pubT = null;
+    try{
+      const h = { apikey: KEY, 'Content-Type': 'application/json' };
+      if (S.sess && S.sess.access_token) h.Authorization = 'Bearer ' + S.sess.access_token;
+      fetch(SB + '/functions/v1/catalog-publish', { method: 'POST', headers: h, body: '{}' }).catch(function(){});
+    }catch(e){}
+  }, 1200);
+}
+window.smPublishCatalog = publishCatalog;
 async function api(path, opt) {
   opt = opt || {};
   let s = S.sess;
@@ -162,6 +179,10 @@ async function api(path, opt) {
   if (!r.ok) {
     const msg = (j && (j.message || j.msg || j.error_description || j.hint || j.error)) || ('HTTP ' + r.status);
     const err = new Error(arErr(msg, r.status, path)); err.status = r.status; err.raw = msg; err.body = j; throw err;
+  }
+  if (/^\/rest\/v1\/(products|product_materials|product_groups|categories|print_options|ads)(\?|$)/.test(path)
+      && /^(POST|PATCH|DELETE)$/.test(String(opt.method || ''))) {
+    try{ publishCatalog(); }catch(e){}
   }
   if (opt.count) return { rows: j || [], total: Number((r.headers.get('content-range') || '').split('/')[1] || 0) };
   if ((opt.method === 'PATCH' || opt.method === 'DELETE') && Array.isArray(j) && j.length === 0) {
