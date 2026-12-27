@@ -287,6 +287,8 @@ function showApp() {
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
   renderNav(); route();
   startRealtime();
+  /* تحديث لحظي للطلبات والإعلانات والإعدادات والموظفين (بعد ما الجلسة تبقى موجودة) */
+  try { if (typeof LIVE !== 'undefined' && LIVE.start) LIVE.start(); } catch (e) { }
   try { if (typeof notifMount === 'function') notifMount(); } catch (e) { }
 }
 function setTitle(t) { $('#pageTitle').textContent = t; }

@@ -5,6 +5,7 @@
 const MORE_ITEMS = [
   { id: 'errors',    t: 'أخطاء العملاء',        s: 'أعطال التطبيق والموقع',                        perm: 'orders_view',   color: 'pink' },
   { id: 'customers', t: 'العملاء',              s: 'بيانات العملاء، الحظر، الطلبات المعلقة',       perm: 'customers_view', color: 'blue' },
+  { id: 'leads',     t: 'طلبات من الموقع',    s: 'طلبات أزرار واتساب قبل ما العميل يكمّل',      perm: 'orders_view',   color: 'warm' },
   { id: 'adreq',     t: 'طلبات الإعلانات',      s: 'بنر · رول أب · طباعة إعلانية · حملة',           perm: 'orders_view',   color: 'warm' },
   { id: 'custom',    t: 'طلبات مقاس مخصوص',     s: 'طلبات الفورمه — المقاس والتصميم والملفات',     perm: 'orders_view',   color: 'warm' },
   { id: 'support',   t: 'طلبات الدعم',          s: 'رسائل العملاء والرد عليها',                    perm: 'support_reply', color: 'pink', badge: 'support' },
@@ -31,7 +32,9 @@ const WEB_ITEMS = [
 VIEWS.more = {
   title: 'الإدارة',
   async render(el) {
-    const ok = (i) => (!i.perm || can(i.perm)) && (!i.ownerOnly || S.role === 'owner');
+    const ok = (i) => (!i.perm || can(i.perm)) && (!i.ownerOnly || S.role === 'owner')
+      /* «طلبات من الموقع» بتختفي من القايمة لو مفيش طلبات لسه */
+      && !(i.id === 'leads' && window.__HAS_LEADS === false);
     const items = MORE_ITEMS.filter(ok);
     const extra = WEB_ITEMS.filter(ok);
     const row = (i) => (i.id === 'logout')
