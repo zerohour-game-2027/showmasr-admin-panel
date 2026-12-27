@@ -33,6 +33,28 @@ async function fillMissingNames(rows) {
 }
 
 /* ---------- orders ---------- */
+/* تفاصيل البند اللي العميل كتبها وبتضيع من الشاشة: ملاحظته، لون الطباعة، الوجهين، والملف.
+   الأعمدة الحقيقية في order_items: notes / print_color_names / print_faces / file_name / file_path / files */
+function itemExtras(it){
+  var out = '';
+  try{
+    var cn = it.print_color_names;
+    if (Array.isArray(cn)) cn = cn.filter(Boolean).join(' · ');
+    if (cn) out += ' <span class="muted">· لون: ' + esc(String(cn)) + '</span>';
+    if (Number(it.print_faces) === 2) out += ' <span class="muted">· وجهين</span>';
+    var note = it.notes;
+    if (note) out += '<div style="margin-top:5px;font-size:12px;line-height:1.7;background:#fff8ec;border:1px solid #f3dcb3;border-radius:8px;padding:6px 8px"><b>ملاحظة العميل:</b> ' + esc(String(note)) + '</div>';
+    var f0 = (Array.isArray(it.files) && it.files[0]) ? it.files[0] : null;
+    var fn = it.file_name || (f0 && (f0.name || f0.file_name)) || null;
+    var fp = it.file_path || (f0 && (f0.path || f0.url)) || null;
+    if (fn || fp) {
+      if (fp && /^https?:/i.test(String(fp))) out += '<div style="margin-top:5px"><a class="btn sm" href="' + esc(String(fp)) + '" target="_blank" rel="noopener">ملف العميل' + (fn ? ': ' + esc(String(fn)) : '') + '</a></div>';
+      else out += '<div class="muted" style="margin-top:5px;font-size:11.5px">ملف مرفق: ' + esc(String(fn || fp)) + '</div>';
+    }
+  }catch(e){}
+  return out;
+}
+
 VIEWS.orders = {
   title: 'الطلبات',
   async render(el) {
@@ -185,7 +207,7 @@ async function orderOpen(id) {
       ${contactBlock}${waBlock}
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
         ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th><th>تعديل</th></tr></thead><tbody>` +
-          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.print_option_name ? ' <span class="muted">· طباعة: ' + esc(it.print_option_name) + '</span>' : ''}${it.print_color_name ? ' <span class="muted">· لون: ' + esc(it.print_color_name) + '</span>' : ''}${Number(it.print_faces) === 2 ? ' <span class="muted">· وجهين</span>' : ''}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}${it.print_note ? '<div style="margin-top:5px;font-size:12px;line-height:1.7;background:#fff8ec;border:1px solid #f3dcb3;border-radius:8px;padding:6px 8px"><b>ملاحظة العميل:</b> ' + esc(it.print_note) + '</div>' : ''}${it.file_url ? (/^https?:/i.test(String(it.file_url)) ? '<div style="margin-top:5px"><a class="btn sm" href="' + esc(it.file_url) + '" target="_blank" rel="noopener">ملف العميل</a></div>' : '<div class="muted" style="margin-top:5px;font-size:11.5px">ملف مرفق: ' + esc(String(it.file || it.file_url)) + '</div>') : (it.file ? '<div class="muted" style="margin-top:5px;font-size:11.5px">ملف مرفق: ' + esc(String(it.file)) + '</div>' : '')}</td>
+          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.print_option_name ? ' <span class="muted">· طباعة: ' + esc(it.print_option_name) + '</span>' : ''}${itemExtras(it)}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
             <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${unitOf(it) == null ? '—' : money(unitOf(it))}${(pmodes[it.product_id] && Number(pmodes[it.product_id].per) > 1) ? `<div class="muted" style="font-size:11px">لكل ${pmodes[it.product_id].per} ${esc(pmodes[it.product_id].qty_unit || '')}</div>` : ''}</td><td class="num">${money(it.line_total)}</td>
             <td class="num">${money(it.print_price)}</td><td class="num">${money(it.design_fee)}</td>
             <td class="row-actions" style="white-space:nowrap"><input type="number" step="any" value="${it.qty}" data-qq="${esc(it.id)}" style="width:74px;padding:4px 6px;border:1px solid var(--line);border-radius:6px"><button class="btn sm" data-qs="${esc(it.id)}">حفظ</button><button class="btn sm" data-qd="${esc(it.id)}">حذف</button></td></tr>`).join('') + '</tbody></table>'
