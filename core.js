@@ -448,6 +448,30 @@ window.addEventListener('unhandledrejection', (ev) => {
   } catch (e) { }
 });
 
+/* ---------- حالة الموقع بعد الحفظ ----------
+   الموقع بيقرا الكتالوج من /data/catalog.json اللي بيتولّد وقت بناء الموقع.
+   يعني تعديل من اللوحة مش بيوصل للموقع غير لما البناء يشتغل. الدالة دي بتقارن اللي
+   الموقع بيوريه دلوقتي باللي اتحفظ، وبتقول للموظف بصراحة: الموقع مطابق ولا لسه على القديم. */
+async function siteCatalogCheck(pid, want, savedAt) {
+  const out = { checked: false, live: null, stale: false, missing: false, generated_at: null, err: null };
+  try {
+    const r = await fetch('https://showmasr.com/data/catalog.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    out.checked = true;
+    out.generated_at = d && d.generated_at ? d.generated_at : null;
+    const p = ((d && d.products) || []).find(x => x && x.id === pid);
+    if (!p) { out.stale = true; out.missing = true; return out; }
+    out.live = { name: p.name, base: p.base };
+    const nmOk = !want || !want.name || String(p.name || '') === String(want.name);
+    const bsOk = !want || want.base == null || Number(p.base) === Number(want.base);
+    const genT = out.generated_at ? new Date(out.generated_at).getTime() : 0;
+    const builtBefore = savedAt ? genT < (Number(savedAt) - 60000) : false;
+    out.stale = !(nmOk && bsOk) || builtBefore;
+  } catch (e) { out.err = e.message || String(e); }
+  return out;
+}
+
 /* ---------- dashboard — نفس شاشة «الرئيسية» في لوحة التطبيق ---------- */
 VIEWS.dashboard = {
   title: 'الرئيسية',

@@ -546,7 +546,24 @@ async function productEditor(id, presetCat, presetParent) {
     okb.className = 'err-box';
     okb.style.cssText = 'margin:0 0 12px;background:#ecfdf3;border-color:#abefc6;color:#067647';
     okb.textContent = 'اتحفظ — القيم اللي في الشاشة دي هي اللي رجعت من السيرفر. تدوس «رجوع» ترجع للقايمة زي ما كنت.';
+    const siteLine = document.createElement('div');
+    siteLine.id = 'siteSyncLine';
+    siteLine.style.cssText = 'margin-top:6px;font-size:12.5px;font-weight:600';
+    siteLine.textContent = 'بنتأكد إن الموقع شايف التعديل…';
+    okb.appendChild(siteLine);
     m.body.insertBefore(okb, m.body.firstChild);
+    const savedAt = window.__justSavedAt || null;
+    setTimeout(async () => {
+      const want = { name: (document.getElementById('f_name') || {}).value, base: (document.getElementById('f_base') || {}).value };
+      const st = await siteCatalogCheck(id, want, savedAt);
+      if (!siteLine.isConnected) return;
+      if (!st.checked) { siteLine.textContent = 'مش قادر أتأكد من الموقع دلوقتي (' + (st.err || 'شبكة') + ')'; siteLine.style.color = '#b54708'; return; }
+      if (!st.stale) { siteLine.textContent = 'الموقع بيوري القيم دي بالفعل ✓'; siteLine.style.color = '#067647'; return; }
+      siteLine.style.color = '#b54708';
+      siteLine.textContent = st.missing
+        ? 'الموقع لسه مش عارف المنتج ده — بيظهر بعد ما بناء الموقع يشتغل.'
+        : 'الموقع لسه بيوري ' + (st.live && st.live.base != null ? st.live.base + ' ج.م' : 'نسخة قديمة') + ' — التعديل ده مش على الموقع لحد ما البناء يشتغل.';
+    }, 60);
   }
 
   /* ---------- رسالة خطأ واضحة جوه الفورم ----------
@@ -910,6 +927,7 @@ async function productEditor(id, presetCat, presetParent) {
       /* مفيش رجوع تلقائي للقايمة: بنعيد فتح نفس المنتج بالقيم اللي رجعت من السيرفر،
          والقايمة اللي ورا مابتترسمش من جديد فالفلاتر والسكرول زي ما هما */
       window.__justSaved = pid;
+      window.__justSavedAt = Date.now();
       try { await productEditor(pid); } catch (e) { window.__justSaved = null; route(); }
       if (removedImgs.length) {
         const sr = await storageRemove('product-images', removedImgs);
