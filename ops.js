@@ -35,7 +35,7 @@ async function fillMissingNames(rows) {
 /* ---------- orders ---------- */
 /* تفاصيل البند اللي العميل كتبها وبتضيع من الشاشة: ملاحظته، لون الطباعة، الوجهين، والملف.
    الأعمدة الحقيقية في order_items: notes / print_color_names / print_faces / file_name / file_path / files */
-function itemExtras(it){
+function itemExtras(it, urls){
   var out = '';
   try{
     var cn = it.print_color_names;
@@ -48,10 +48,51 @@ function itemExtras(it){
     var fn = it.file_name || (f0 && (f0.name || f0.file_name)) || null;
     var fp = it.file_path || (f0 && (f0.path || f0.url)) || null;
     if (fn || fp) {
-      if (fp && /^https?:/i.test(String(fp))) out += '<div style="margin-top:5px"><a class="btn sm" href="' + esc(String(fp)) + '" target="_blank" rel="noopener">ملف العميل' + (fn ? ': ' + esc(String(fn)) : '') + '</a></div>';
-      else out += '<div class="muted" style="margin-top:5px;font-size:11.5px">ملف مرفق: ' + esc(String(fn || fp)) + '</div>';
+      /* ملف العميل في bucket خاص — اللينك الموقّع (٧ أيام) بيتحسب قبل الرسم، ولو مش جاهز بنقولها صريح */
+      var u = '';
+      if (fp && /^https?:/i.test(String(fp))) u = String(fp);
+      else if (fp && urls && urls[String(fp).replace(/^\/+/, '')]) u = urls[String(fp).replace(/^\/+/, '')];
+      if (u) out += '<div style="margin-top:6px"><a class="btn sm" href="' + esc(u) + '" target="_blank" rel="noopener">افتح ملف العميل' + (fn ? ': ' + esc(String(fn)) : '') + '</a></div>';
+      else out += '<div class="muted" style="margin-top:5px;font-size:11.5px">ملف مرفق: ' + esc(String(fn || fp)) + ' — الرابط مش جاهز، حدّث الطلب</div>';
     }
   }catch(e){}
+  return out;
+}
+
+/* حالة التصميم على البند: القيمة المسجّلة على الطلب، ولو مش مسجّلة وفيه ملف مرفق
+   بنقول إن التصميم مع العميل من الملف — بدل «لسه ما اتحددش» اللي كانت بتطلع غلط. */
+function designCell(it) {
+  var ds = String(it.design_service || it.design_choice || '').trim();
+  var map = { ready: 'جاهز عندي', design: 'تصميم من شومصر', logo: 'تصميم لوجو' };
+  var f0 = (Array.isArray(it.files) && it.files[0]) ? it.files[0] : null;
+  var hasFile = !!(it.file_name || it.file_path || (f0 && (f0.name || f0.path)));
+  var label = map[ds] || '';
+  if (!label && hasFile) label = 'جاهز عندي (فيه ملف)';
+  if (!label) label = '—';
+  var fee = Number(it.design_fee) || 0;
+  return esc(label) + (fee ? '<div class="muted" style="font-size:11px">' + money(fee) + '</div>' : '');
+}
+
+/* ملفات العملاء في bucket «order-files» الخاص: لينك موقّع صالح ٧ أيام بيفتح في تاب جديد.
+   المسار المخزّن على البند مش لينك، فمن غيره الإدارة مش قادرة تفتح التصميم. */
+async function signOrderFiles(items) {
+  const out = {};
+  const paths = [];
+  (items || []).forEach(function (it) {
+    var f0 = (Array.isArray(it.files) && it.files[0]) ? it.files[0] : null;
+    var fp = it.file_path || (f0 && (f0.path || f0.url)) || null;
+    if (!fp || /^https?:/i.test(String(fp))) return;
+    var p = String(fp).replace(/^\/+/, '');
+    if (p && paths.indexOf(p) < 0) paths.push(p);
+  });
+  for (var i = 0; i < paths.length; i++) {
+    var p = paths[i];
+    try {
+      var j = await api('/storage/v1/object/sign/order-files/' + p.split('/').map(encodeURIComponent).join('/'), { method: 'POST', body: { expiresIn: 604800 } });
+      var tok = j && (j.signedURL || j.signedUrl);
+      if (tok) out[p] = SB + '/storage/v1/object/sign/order-files/' + p.split('/').map(encodeURIComponent).join('/') + '?token=' + encodeURIComponent(String(tok).split('token=')[1] || tok);
+    } catch (e) { /* ملف مش موجود أو صلاحية — البند هيقول إن الرابط مش جاهز */ }
+  }
   return out;
 }
 
@@ -197,6 +238,7 @@ async function orderOpen(id) {
                : `<span class="muted">مفيش رقم واتساب على الطلب ده — ${can('customers_contact') ? 'راجع ملف العميل' : 'محتاج صلاحية بيانات تواصل العملاء'}</span>`}
       <button type="button" class="btn" id="waCopy" style="margin-inline-start:8px">انسخ نص الطلب</button>
       <div class="muted" id="waCopyMsg" style="margin-top:8px;font-size:12px"></div></div></div>`;
+    const FILEURL = await signOrderFiles(items);
     m.body.innerHTML = `
       <div class="grid3" style="margin-bottom:14px">
         <div class="field"><label>العميل</label><div>${(() => { const nm = custLabel(o) || (o.user_id ? 'عميل مسجل' : 'بدون اسم'); return o.user_id ? `<span style="display:inline-flex;align-items:center;gap:8px">${avCircle(_avk, nm)}<b>${esc(nm)}</b></span>` : '<b><span class="pill info">زائر</span> ' + esc(nm) + '</b>'; })()}</div></div>
@@ -207,9 +249,9 @@ async function orderOpen(id) {
       ${contactBlock}${waBlock}
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
         ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th><th>تعديل</th></tr></thead><tbody>` +
-          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.print_option_name ? ' <span class="muted">· طباعة: ' + esc(it.print_option_name) + '</span>' : ''}${itemExtras(it)}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
+          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.print_option_name ? ' <span class="muted">· طباعة: ' + esc(it.print_option_name) + '</span>' : ''}${itemExtras(it, FILEURL)}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
             <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${unitOf(it) == null ? '—' : money(unitOf(it))}${(pmodes[it.product_id] && Number(pmodes[it.product_id].per) > 1) ? `<div class="muted" style="font-size:11px">لكل ${pmodes[it.product_id].per} ${esc(pmodes[it.product_id].qty_unit || '')}</div>` : ''}</td><td class="num">${money(it.line_total)}</td>
-            <td class="num">${money(it.print_price)}</td><td class="num">${money(it.design_fee)}</td>
+            <td class="num">${money(it.print_price)}</td><td class="num">${designCell(it)}</td>
             <td class="row-actions" style="white-space:nowrap"><input type="number" step="any" value="${it.qty}" data-qq="${esc(it.id)}" style="width:74px;padding:4px 6px;border:1px solid var(--line);border-radius:6px"><button class="btn sm" data-qs="${esc(it.id)}">حفظ</button><button class="btn sm" data-qd="${esc(it.id)}">حذف</button></td></tr>`).join('') + '</tbody></table>'
           : '<div class="empty">مفيش بنود</div>'}
         <div style="padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line)">
