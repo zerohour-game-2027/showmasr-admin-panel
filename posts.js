@@ -25,6 +25,16 @@ async function __unusedRebuild() {
   }
 }
 
+/* صورة الغلاف ممكن تكون محفوظة كنسبة للموقع (/img/x.jpg أو /og-image.jpg)
+   أو كاسم ملف جوه img/ — بنحوّلها كلها لعنوان كامل عشان المعاينة تفتح،
+   بدل ما المتصفح يقراها على دومين اللوحة (admin) وتطلع صورة مكسورة. */
+function postCoverSrc(u){
+  const s = String(u == null ? '' : u).trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  if (s.charAt(0) === '/') return 'https://showmasr.com' + s;
+  return 'https://showmasr.com/img/' + s;
+}
 function slugLatin(title) {
   const raw = String(title || '');
   const s = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -112,7 +122,7 @@ VIEWS.posts = {
             <input type="file" id="poImgFile" accept="image/*" style="display:none">
             <button class="btn sm" type="button" id="poImgBtn">ارفع صورة</button>
           </div>
-          <div id="poImgPrev" style="margin-top:8px">${p.cover_image_url ? `<img src="${esc(p.cover_image_url)}" style="max-width:220px;border-radius:10px">` : ''}</div>
+          <div id="poImgPrev" style="margin-top:8px">${p.cover_image_url ? `<img src="${esc(postCoverSrc(p.cover_image_url))}" style="max-width:220px;border-radius:10px">` : ''}</div>
         </div>
         <div class="field" style="margin-top:10px"><label>نص المقال (HTML)</label>
           <textarea id="poBody" rows="14" dir="auto" placeholder="<p>…</p>">${esc(p.body_html)}</textarea>
