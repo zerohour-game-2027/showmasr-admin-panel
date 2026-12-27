@@ -331,6 +331,19 @@ async function orderOpen(id) {
         toast('مش مسموح لك تغيّر حالة الطلب — الصلاحية دي للمالك أو لموظف عنده «تحديث حالة الطلبات». كلّم المالك.', 'bad');
         return;
       }
+      /* الرجوع لورا في الحالة مش زي التقدّم: العميل ممكن يكون وصله إشعار «اتشحن» أو «اتسلّم»،
+         فبنطلب تأكيد واضح قبل أي رجوع (أو إلغاء/فتح طلب ملغي). */
+      const SEQ = ['sent', 'confirmed', 'progress', 'ready', 'shipping', 'shipped', 'done'];
+      const iOld = SEQ.indexOf(String(o.status || '')), iNew = SEQ.indexOf(String(s));
+      const nmSt = (k) => STATUS[k] || k || '—';
+      const backwards = s !== o.status && (String(o.status) === 'canceled' || String(s) === 'canceled' || (iOld >= 0 && iNew >= 0 && iNew < iOld));
+      if (backwards && !window.__stBackOk) {
+        confirmBox('هترجّع حالة الطلب من «' + nmSt(o.status) + '» لـ«' + nmSt(s) + '». العميل ممكن يكون وصله إشعار بالشحن أو التسليم قبل كده، والسجل بيسجّل الرجوع. متأكد؟', async () => {
+          window.__stBackOk = true;
+          try { $('#saveStatus').click(); } finally { window.__stBackOk = false; }
+        });
+        return;
+      }
       const body = { status: s };
       if (s === 'done' && !o.delivered_at) body.delivered_at = new Date().toISOString();
       try {
