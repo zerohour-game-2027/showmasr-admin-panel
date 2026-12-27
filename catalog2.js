@@ -86,7 +86,7 @@ VIEWS.categories = {
         ${imgFieldHtml({ input: 'c_img', btn: 'c_imgbtn', file: 'c_imgfile', prev: 'c_imgprev', err: 'c_imgerr' }, row && row.image_url)}
       </div>
       ${row ? '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">تنبيه: المنتجات مخزّنة باسم القسم نفسه، فتغيير الاسم هنا مش بيعيد تسمية المنتجات القديمة — الأفضل تسيب الاسم زي ما هو وتغيّر الصورة أو الترتيب.</div>'
-        : '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">كود القسم بيتكتب زي الاسم بالظبط، عشان المنتج يتخزن بنفس القسم اللي تطبيق الإدارة والتطبيق بيقراه. الأقسام الثلاثة الأساسية (تغليف · طباعة · دعاية) هي اللي تطبيق الإدارة بيعرضها في اختيار القسم.</div>'}<label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
+        : '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">كود القسم بيتكتب زي الاسم بالظبط، عشان المنتج يتخزن بنفس القسم اللي تطبيق الإدارة والتطبيق بيقراه. أي قسم ظاهر هنا بيظهر في الموقع — والفئة بتظهر جواه لما يكون فيها منتج واحد على الأقل.</div>'}<label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
       imgPicker({ input: 'c_img', btn: 'c_imgbtn', file: 'c_imgfile', prev: 'c_imgprev', err: 'c_imgerr', folder: 'org/categories', seed: () => (row && row.id) || $('#c_name').value || 'new' });
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
