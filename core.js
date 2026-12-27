@@ -13,6 +13,33 @@ function storageKey(prefix, ext, seed) {
   if (!s) s = 'x';
   return (prefix ? prefix + '-' : '') + s + '-' + Date.now().toString(36) + (ext || '.jpg');
 }
+/* صور الموقع: البايتات بتتحفظ في bucket «product-images» بنفس المسار اللي في الرابط،
+   والرابط بيبقى https://showmasr.com/img/<نفس المسار>. المزامنة بتاعة الموقع بتقرا الرابط،
+   تنزّل البايتات من نفس المسار، وتكتبها في المستودع — فأي اختلاف بين الاتنين بيكسر الصورة. */
+const SITE_IMG = 'https://showmasr.com/img/';
+const SITE_IMG_BUCKET = 'product-images';
+/* مفتاح آمن لجزء من المسار: إنجليزي/أرقام/شرطات بس (التخزين بيرفض العربي والمسافات) */
+function keySeg(s) {
+  const v = String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return v || 'x';
+}
+function siteImgUrl(path) { return SITE_IMG + String(path || '').replace(/^\/+/, ''); }
+/* بيرفع blob على المسار بالظبط ويرجّع رابط الموقع */
+async function siteUpload(path, blob) {
+  const key = String(path || '').replace(/^\/+/, '');
+  if (!key) throw new Error('مسار الصورة فاضي.');
+  const r = await fetch(UPLOAD_BASE + SITE_IMG_BUCKET + '/' + key.split('/').map(encodeURIComponent).join('/'), {
+    method: 'POST',
+    headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
+    body: blob
+  });
+  if (!r.ok) throw new Error(upErrMsg(r.status, await r.text().catch(() => '')));
+  return siteImgUrl(key);
+}
+/* اسم ملف إنجليزي مولّد: وقت + عشوائي */
+function siteImgName(ext) {
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7) + (ext || '.jpg');
+}
 /* رسالة رفع مفهومة بدل نص التخزين الخام */
 function upErrMsg(status, text) {
   const t = String(text || '');

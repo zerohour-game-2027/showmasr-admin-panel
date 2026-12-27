@@ -8,7 +8,7 @@ async function loadTaxonomy(force) {
   ]);
   CATS.list = c || []; CATS.groups = g || [];
 }
-const imgUrl = (f) => !f ? null : (/^https?:\/\//i.test(String(f)) ? String(f) : BUCKET_IMAGES + encodeURIComponent(f));
+const imgUrl = (f) => !f ? null : (/^https?:\/\//i.test(String(f)) ? String(f) : siteImgUrl(String(f)));
 function priceOf(p) {
   let v = null;
   (p.product_materials || []).filter(m => m.active !== false).forEach(m => {
@@ -179,7 +179,7 @@ function drawBulkBar(box, q, rows) {
 
 /* ---- إعادة رسم العلامة المائية على صور منتجات موجودة (زي «علامة مائية على كل صور المنتجات» في المرجع) ---- */
 function wmPublic(name){
-  return SB + '/storage/v1/object/public/product-images/' + String(name || '').split('/').map(encodeURIComponent).join('/');
+  return BUCKET_IMAGES + String(name || '').replace(/^https?:\/\/showmasr\.com\/img\//i, '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
 }
 async function wmUpload(path, blob){
   const r = await fetch(SB + '/storage/v1/object/product-images/' + String(path).split('/').map(encodeURIComponent).join('/'), {
@@ -203,11 +203,12 @@ async function wmApplyTo(ids, mode){
         const rawSrc = clean[i] || cur[i];
         const src = /^https?:/i.test(String(rawSrc || '')) ? rawSrc : wmPublic(rawSrc);
         const out = await smRenderUrl(src, 1200, 0.72, mode === 'off' ? 'auto' : mode);
-        const nm = Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.jpg';
-        const mPath = 'products/' + id + '/' + nm, cPath = 'originals/products/' + id + '/' + nm;
-        await wmUpload(mPath, mode === 'off' ? out.clean : out.marked);
-        await wmUpload(cPath, out.clean);
-        outImg.push(mPath); outClean.push(cPath);
+        const nm = siteImgName('.jpg');
+        const seg = keySeg(id);
+        const mPath = 'products/' + seg + '/' + nm, cPath = 'originals/products/' + seg + '/' + nm;
+        await siteUpload(mPath, mode === 'off' ? out.clean : out.marked);
+        await siteUpload(cPath, out.clean);
+        outImg.push(siteImgUrl(mPath)); outClean.push(siteImgUrl(cPath));
       }
       await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), {
         method: 'PATCH',
@@ -569,21 +570,18 @@ async function productEditor(id, presetCat, presetParent) {
   $('#imgAdd').onclick = () => { const v = $('#imgNew').value.trim(); if (v) { imgs.push(v); $('#imgNew').value = ''; drawImgs(); } };
   $('#imgUpBtn').onclick = async () => {
     const f = $('#imgUpload').files[0]; if (!f) { toast('اختار صورة الأول'); return; }
-    const name = (p.id || 'new') + '-' + Date.now() + '.jpg';
+    const pid = keySeg(p.id || $('#f_id').value.trim() || 'new');
+    const nm = siteImgName('.jpg');
+    const shownPath = 'products/' + pid + '/' + nm;
+    const cleanPath = 'originals/products/' + pid + '/' + nm;
     try {
-      const up = async (objName, blob) => {
-        const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(objName), {
-          method: 'POST',
-          headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
-          body: blob
-        });
-        if (!r.ok) throw new Error((await r.text()).slice(0, 160));
-      };
       const out = await smProcess(f, 1200, 0.72, wmMode);
       const shown = (wmMode === 'off') ? out.clean : (out.marked || out.clean);
-      await up(name, shown);
-      up('originals/products/' + name, out.clean).catch(() => {});
-      imgs.push(name); drawImgs(); toast('اترفعت — متنساش تحفظ', 'ok');
+      /* نفس المسار في التخزين وفي الرابط — ده شرط مزامنة الموقع */
+      const url = await siteUpload(shownPath, shown);
+      siteUpload(cleanPath, out.clean).catch(() => {});
+      imgs.push(url); drawImgs();
+      toast('الصورة اترفعت — هتظهر على الموقع خلال دقيقة', 'ok');
     } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
   };
 
@@ -606,16 +604,15 @@ async function productEditor(id, presetCat, presetParent) {
       const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*';
       fi.onchange = async () => {
         const f = fi.files && fi.files[0]; if (!f) return;
-        const name = (id || 'new') + '-m' + idx + '-' + Date.now().toString(36) + '.jpg';
+        const pid = keySeg(id || $('#f_id').value.trim() || 'new');
+        const nm = siteImgName('.jpg');
+        const shownPath = 'products/' + pid + '/m' + idx + '-' + nm;
         try {
-          const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(name), {
-            method: 'POST',
-            headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
-            body: (await smProcess(f, 1200, 0.82)).clean
-          });
-          if (!r.ok) throw new Error((await r.text()).slice(0, 140));
-          mats[idx].images = (mats[idx].images || []).concat([name]);
-          drawMats(); toast('الصورة اترفعت للخامة — متنساش تحفظ', 'ok');
+          const out = await smProcess(f, 1200, 0.82);
+          const url = await siteUpload(shownPath, out.clean);
+          siteUpload('originals/' + shownPath, out.clean).catch(() => {});
+          mats[idx].images = (mats[idx].images || []).concat([url]);
+          drawMats(); toast('الصورة اترفعت للخامة — هتظهر على الموقع خلال دقيقة', 'ok');
         } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
       };
       fi.click();

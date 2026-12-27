@@ -19,16 +19,12 @@ function imgPicker(o) {
     try {
       if (!/^image\//.test(f.type || '')) throw new Error('الملف لازم يكون صورة (JPG أو PNG).');
       const out = await smProcess(f, 1080, 0.85);
-      const key = storageKey(o.prefix, '.jpg', typeof o.seed === 'function' ? o.seed() : o.seed);
-      const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(key), {
-        method: 'POST',
-        headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
-        body: out.clean
-      });
-      if (!r.ok) throw new Error(upErrMsg(r.status, await r.text()));
-      inp.value = BUCKET_IMAGES + encodeURIComponent(key);
+      /* نفس المسار في التخزين وفي الرابط — المزامنة بتنزّل البايتات من المسار اللي في الرابط */
+      const path = o.folder + '/' + keySeg(typeof o.seed === 'function' ? o.seed() : o.seed) + '/' + siteImgName('.jpg');
+      const url = await siteUpload(path, out.clean);
+      inp.value = url;
       paint();
-      toast('الصورة اترفعت — متنساش تحفظ', 'ok');
+      toast('الصورة اترفعت — هتظهر على الموقع خلال دقيقة', 'ok');
     } catch (e) {
       const m = String(e.message || e);
       if (err) { err.style.display = ''; err.textContent = 'الصورة مش اترفعت: ' + m; }
@@ -88,7 +84,7 @@ VIEWS.categories = {
       </div>
       ${row ? '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">تنبيه: المنتجات مخزّنة باسم القسم نفسه، فتغيير الاسم هنا مش بيعيد تسمية المنتجات القديمة — الأفضل تسيب الاسم زي ما هو وتغيّر الصورة أو الترتيب.</div>'
         : '<div class="err-box" style="margin:10px 0 0;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">كود القسم بيتكتب زي الاسم بالظبط، عشان المنتج يتخزن بنفس القسم اللي تطبيق الإدارة والتطبيق بيقراه. الأقسام الثلاثة الأساسية (تغليف · طباعة · دعاية) هي اللي تطبيق الإدارة بيعرضها في اختيار القسم.</div>'}<label class="chk" style="margin-top:12px"><input type="checkbox" id="c_vis" ${!row || row.visible ? 'checked' : ''}> ظاهر في الموقع والتطبيق</label>`;
-      imgPicker({ input: 'c_img', btn: 'c_imgbtn', file: 'c_imgfile', prev: 'c_imgprev', err: 'c_imgerr', prefix: 'cat', seed: () => (row && row.id) || $('#c_name').value || 'new' });
+      imgPicker({ input: 'c_img', btn: 'c_imgbtn', file: 'c_imgfile', prev: 'c_imgprev', err: 'c_imgerr', folder: 'org/categories', seed: () => (row && row.id) || $('#c_name').value || 'new' });
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {
@@ -134,7 +130,7 @@ VIEWS.categories = {
         <div class="field"><label>الترتيب</label><input id="g_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
         ${imgFieldHtml({ input: 'g_img', btn: 'g_imgbtn', file: 'g_imgfile', prev: 'g_imgprev', err: 'g_imgerr' }, row && row.image_url)}
       </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="g_act" ${!row || row.active ? 'checked' : ''}> مفعّل</label>`;
-      imgPicker({ input: 'g_img', btn: 'g_imgbtn', file: 'g_imgfile', prev: 'g_imgprev', err: 'g_imgerr', prefix: 'grp', seed: () => (row && row.id) || $('#g_id').value || $('#g_name').value || 'new' });
+      imgPicker({ input: 'g_img', btn: 'g_imgbtn', file: 'g_imgfile', prev: 'g_imgprev', err: 'g_imgerr', folder: 'org/product_groups', seed: () => (row && row.id) || $('#g_id').value || $('#g_name').value || 'new' });
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {

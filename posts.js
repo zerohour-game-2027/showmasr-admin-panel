@@ -131,15 +131,10 @@ VIEWS.posts = {
         const f = ev.target.files && ev.target.files[0]; if (!f) return;
         try {
           const ext = (f.name.match(/\.[A-Za-z0-9]{1,6}$/) || ['.jpg'])[0].toLowerCase();
-          /* مفتاح ASCII مولّد: السلَج ممكن يكون عربي، واسم الملف العربي بيترفض في التخزين */
-          const name = storageKey('post', ext, m.body.querySelector('#poSlug').value || 'new');
-          const r = await fetch(UPLOAD_BASE + 'product-images/' + encodeURIComponent(name), {
-            method: 'POST',
-            headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' },
-            body: f
-          });
-          if (!r.ok) throw new Error(upErrMsg(r.status, await r.text()));
-          const url = BUCKET_IMAGES + encodeURIComponent(name);
+          /* مسار إنجليزي مولّد + نفس المسار في الرابط (شرط مزامنة الموقع) */
+          const path = 'posts/' + siteImgName(ext);
+          const blob = await smProcess(f, 1400, 0.85).then(r => r.clean).catch(() => f);
+          const url = await siteUpload(path, blob);
           m.body.querySelector('#poImg').value = url;
           m.body.querySelector('#poImgPrev').innerHTML = `<img src="${esc(url)}" style="max-width:220px;border-radius:10px">`;
           toast('الصورة اترفعت', 'ok');
