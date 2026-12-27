@@ -100,13 +100,14 @@ VIEWS.orders = {
   title: 'الطلبات',
   async render(el) {
     /* قايمة العملاء بتتاخد في الخلفية — الأولوية إن الطلبات تظهر فورًا */
-    let status = S.query.status || '', q = S.query.q || '', page = 0, per = 25;
+    let status = S.query.status || '', q = S.query.q || '', page = 0, per = 25, showTest = false;
     el.innerHTML = `<div class="panel">
       <div class="bar"><b>الطلبات</b>
         <select id="ostatus" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px">
           <option value="">كل الحالات</option>${Object.keys(STATUS).map(k => `<option value="${k}" ${k === status ? 'selected' : ''}>${STATUS[k]}</option>`).join('')}
         </select>
         <input id="oq" placeholder="رقم الطلب" value="${esc(q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:160px">
+        <label class="muted" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="otest"> طلبات الاختبار</label>
         <div class="sp"></div>
         <button class="btn" id="oreload" title="تحديث الطلبات">تحديث</button>
         <button class="btn" id="onew" title="إنشاء طلب من اللوحة">+ طلب جديد</button>
@@ -123,6 +124,8 @@ VIEWS.orders = {
       const f = ['select=id,user_id,customer_name,status,item_count,subtotal,shipping_method,shipping_amount,est_price,quote_needed,created_at,delivered_at,notes,src_campaign'];
       if (status) f.push('status=eq.' + status);
       if (q) f.push('id=ilike.*' + encodeURIComponent(q) + '*');
+      /* طلبات الاختبار (is_test=true) متستثناة من العرض الافتراضي والعدّاد — بتظهر بس لو حد علّم على الخانة */
+      if (!showTest) f.push('is_test=not.is.true');
       f.push('order=created_at.desc', 'limit=' + per, 'offset=' + page * per);
       try {
         /* محاولة تانية لو رجع صفر وفيه إجمالي — الشبكة بترجع فاضي أحيانًا والطلبات موجودة */
@@ -152,6 +155,7 @@ VIEWS.orders = {
     }
     $('#ostatus').onchange = () => { status = $('#ostatus').value; page = 0; load(); };
     $('#oq').oninput = () => { clearTimeout(window.__oqT); window.__oqT = setTimeout(() => { q = $('#oq').value.trim(); page = 0; load(); }, 350); };
+    $('#otest').onchange = () => { showTest = $('#otest').checked; page = 0; load(); };
     $('#onew').onclick = () => orderCreate();
     /* إشعار طلب بيفتح الطلب نفسه على طول */
     if (S.query && S.query.open) { try { orderOpen(S.query.open); } catch (e) { } }
@@ -886,7 +890,7 @@ VIEWS.reports = {
     el.innerHTML = '<div class="empty">جاري التحميل…</div>';
     try {
       const res = await Promise.all([
-        api('/rest/v1/orders?select=status,subtotal,shipping_amount&limit=1000').catch(() => []),
+        api('/rest/v1/orders?select=status,subtotal,shipping_amount&is_test=not.is.true&limit=1000').catch(() => []),
         api('/rest/v1/order_items?select=product_name,qty,line_total&limit=1000').catch(() => []),
         rpc('admin_customer_sources').catch(() => []),
         api('/rest/v1/products?select=id', { count: true }).catch(() => ({ total: null })),

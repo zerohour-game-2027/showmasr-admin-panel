@@ -452,7 +452,7 @@ VIEWS.dashboard = {
   async render(el) {
     const canOrders = can('orders_view');
     let orders = [], hidden = null;
-    try { orders = canOrders ? (await api('/rest/v1/orders?select=id,status,est_price,subtotal,quote_needed,created_at,user_id,item_count,customer_name&order=created_at.desc&limit=300')) || [] : []; } catch (e) { orders = []; }
+    try { orders = canOrders ? (await api('/rest/v1/orders?select=id,status,est_price,subtotal,quote_needed,created_at,user_id,item_count,customer_name&is_test=not.is.true&order=created_at.desc&limit=300')) || [] : []; } catch (e) { orders = []; }
     try { const r = await api('/rest/v1/products?select=id&active=eq.false', { count: true }); hidden = r.total; } catch (e) { hidden = null; }
 
     const now = new Date();
