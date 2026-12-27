@@ -61,10 +61,29 @@ VIEWS.custom = {
             <input data-price="${esc(r.id)}" placeholder="السعر" inputmode="decimal" value="${r.reply_price == null ? '' : esc(String(r.reply_price))}" style="width:110px">
             <input data-reply="${esc(r.id)}" placeholder="رد للعميل" value="${esc(r.reply_text || '')}" style="flex:1;min-width:180px">
             <button class="btn sm" data-save="${esc(r.id)}">حفظ</button>
+            <button class="btn sm danger" data-del="${esc(r.id)}">حذف</button>
           </div>
           <div class="muted" style="font-size:11px;margin-top:4px">${r.email_status ? 'الإيميل: ' + esc(r.email_status) : ''}${r.email_error ? ' — ' + esc(r.email_error) : ''}${r.handled_at ? ' · اتنفّذ: ' + esc(dt(r.handled_at)) : ''}</div>
         </div>`;
       }).join('');
+      /* حذف طلب مقاس مخصوص: بيتشال معاه ملفاته من التخزين، والخطوة بتأكيد لأنها مش بترجع */
+      list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+        const id = b.getAttribute('data-del');
+        const r = (rows || []).filter(x => String(x.id) === String(id))[0] || {};
+        confirmBox('حذف طلب المقاس المخصوص «' + (r.code || id) + '» نهائيًا؟ بيتشال معاه اسم وموبايل وإيميل العميل والملفات المرفوعة، ومفيش رجوع.', async () => {
+          const paths = [r.design_path, r.mockup_path].filter(Boolean).map(x => String(x).replace(/^custom-requests\//, ''));
+          let fileNote = '';
+          if (paths.length) {
+            try { await api('/storage/v1/object/custom-requests', { method: 'DELETE', body: { prefixes: paths } }); }
+            catch (e) { fileNote = ' (الملفات ما اتمسحتش — امسحها من التخزين بإيدك)'; }
+          }
+          try {
+            await api('/rest/v1/sm_custom_requests?id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal' });
+            toast('اتحذف الطلب' + fileNote, fileNote ? 'bad' : 'ok');
+            load();
+          } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+        });
+      });
       list.querySelectorAll('[data-file]').forEach(b => b.onclick = async () => {
         b.disabled = true;
         const u = await cuFileUrl(b.getAttribute('data-path'));

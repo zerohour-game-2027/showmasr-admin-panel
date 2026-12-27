@@ -59,10 +59,29 @@ VIEWS.adreq = {
             <select data-st="${esc(r.id)}" style="font-family:inherit">
               ${Object.keys(AD_STATUS).map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${AD_STATUS[k]}</option>`).join('')}
             </select>
+            <button class="btn sm danger" data-del="${esc(r.id)}">حذف</button>
           </div>
           <div class="muted" style="font-size:11px;margin-top:4px">${r.email_status ? 'الإيميل: ' + esc(r.email_status) : ''}${r.email_error ? ' — ' + esc(r.email_error) : ''}</div>
         </div>`;
       }).join('');
+      /* حذف طلب إعلان: بيتشال معاه ملفاته من التخزين، وبتأكيد */
+      list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+        const id = b.getAttribute('data-del');
+        const r = (rows || []).filter(x => String(x.id) === String(id))[0] || {};
+        confirmBox('حذف طلب الإعلان «' + (r.code || id) + '» نهائيًا؟ بيتشال معاه اسم وموبايل وإيميل العميل والملفات المرفوعة، ومفيش رجوع.', async () => {
+          const files = Array.isArray(r.files) ? r.files.filter(Boolean).map(x => String(x).replace(/^custom-requests\//, '')) : [];
+          let fileNote = '';
+          if (files.length) {
+            try { await api('/storage/v1/object/custom-requests', { method: 'DELETE', body: { prefixes: files } }); }
+            catch (e) { fileNote = ' (الملفات ما اتمسحتش — امسحها من التخزين بإيدك)'; }
+          }
+          try {
+            await api('/rest/v1/sm_ad_requests?id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal' });
+            toast('اتحذف الطلب' + fileNote, fileNote ? 'bad' : 'ok');
+            load();
+          } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+        });
+      });
       list.querySelectorAll('[data-file]').forEach(b => b.onclick = async () => {
         b.disabled = true;
         const u = await adFileUrl(b.getAttribute('data-path'));
