@@ -402,6 +402,31 @@ ${e && e.status === 401 ? '\n(الجلسة محتاجة تسجيل دخول تا
 }
 function nav(page) { location.hash = '#/' + page; }
 
+/* ---------- مسح ملفات من الـstorage ----------
+   الحذف من الجدول مش بيمسح الملف، فالملفات بتفضل يتيمة وبتتملى الحاوية.
+   بنرجّع نتيجة بدل ما نرمي، عشان نقدر نقول للمستخدم «الصف اتمسح والملف لسه موجود». */
+function storagePathOf(bucket, v) {
+  let p = String(v || '').trim();
+  if (!p) return '';
+  p = p.replace(/^https?:\/\/[^/]+\/storage\/v1\/object\/(public\/)?/i, '');
+  p = p.replace(/^https?:\/\/showmasr\.com\/img\//i, '');
+  if (p.indexOf(bucket + '/') === 0) p = p.slice(bucket.length + 1);
+  return p.replace(/^\/+/, '');
+}
+async function storageRemove(bucket, paths) {
+  const list = Array.from(new Set((paths || []).map(v => storagePathOf(bucket, v)).filter(Boolean)));
+  if (!list.length) return { ok: true, failed: [] };
+  try {
+    const r = await fetch(UPLOAD_BASE + bucket, {
+      method: 'DELETE',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + (S.sess && S.sess.access_token), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: list })
+    });
+    if (!r.ok) throw new Error((await r.text()).slice(0, 160));
+    return { ok: true, failed: [] };
+  } catch (e) { return { ok: false, failed: list, error: (e && e.message) || String(e) }; }
+}
+
 /* ---------- أي استثناء مش متوقع لازم يبان للمستخدم ----------
    زرار بيرمي خطأ كان بيموت في صمت ومحدش يعرف ليه «الزرار مش بيعمل حاجة». */
 window.addEventListener('error', (ev) => {

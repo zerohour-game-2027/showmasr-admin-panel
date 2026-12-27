@@ -335,8 +335,22 @@ VIEWS.ads = {
         try { await api('/rest/v1/ads?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { archived_at: new Date().toISOString(), status: 'archived' }, prefer: 'return=minimal' }); m.close(); toast('اتأرشف', 'ok'); v.load(); }
         catch (e) { toast('فشل: ' + e.message, 'bad'); }
       }, 'أرشفة');
+      /* حذف نهائي: الصف + ملفاته من bucket «ads» — الملف مايفضلش يتيم في التخزين */
+      const hardDel = document.createElement('button'); hardDel.className = 'btn danger'; hardDel.textContent = 'حذف نهائي';
+      hardDel.onclick = () => confirmBox('حذف الإعلان نهائيًا؟ هيتشال الصف وملفاته من التخزين كمان، والخطوة دي مش بترجع.', async () => {
+        const files = [row.media_path, row.site_media_path, row.poster_path].filter(Boolean);
+        try {
+          await api('/rest/v1/ads?id=eq.' + encodeURIComponent(row.id), { method: 'DELETE', prefer: 'return=minimal' });
+          m.close(); toast('اتحذف الإعلان', 'ok'); v.load();
+          if (files.length) {
+            const sr = await storageRemove('ads', files);
+            if (!sr.ok) alertBox('الإعلان اتحذف من اللوحة، بس مش قادر أمسح ' + sr.failed.length + ' ملف من التخزين:\n' + sr.failed.join('\n') + '\nجرب تاني أو امسحه من لوحة Supabase.', 'الملفات لسه في التخزين');
+            else toast('اتمسحت ملفاته من التخزين', 'ok');
+          }
+        } catch (e) { toast('الحذف فشل: ' + e.message, 'bad'); }
+      }, 'حذف نهائي');
       m.foot.prepend(b);
-      if (row) m.foot.prepend(del);
+      if (row) { m.foot.prepend(del); m.foot.prepend(hardDel); }
     }
     v.load();
   }

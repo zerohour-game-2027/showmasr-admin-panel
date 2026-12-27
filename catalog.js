@@ -859,7 +859,13 @@ async function productEditor(id, presetCat, presetParent) {
           else await api('/rest/v1/product_materials', { method: 'POST', body: row, prefer: 'return=minimal' });
         }
       }
+      /* صور اتشالت من المنتج: بنمسح ملفاتها من التخزين كمان عشان مايفضلوش يتامى */
+      const removedImgs = (Array.isArray(p.images) ? p.images : []).filter(x => x && imgs.indexOf(x) < 0);
       m.close(); toast('اتحفظ', 'ok'); route();
+      if (removedImgs.length) {
+        const sr = await storageRemove('product-images', removedImgs);
+        if (!sr.ok) toast('اتحفظ، بس مش قادر أمسح ' + sr.failed.length + ' صورة قديمة من التخزين', 'bad');
+      }
     } catch (e) {
       if (!e || !e.shown) {
         const msg = saveErrText(e);
@@ -869,12 +875,18 @@ async function productEditor(id, presetCat, presetParent) {
     }
     finally { btn.disabled = false; }
   };
-  if (id) $('#pDel').onclick = () => confirmBox('حذف المنتج نهائيًا؟', async () => {
+  if (id) $('#pDel').onclick = () => confirmBox('حذف المنتج نهائيًا؟ (ومعاه صوره من التخزين)', async () => {
     try {
       /* المنتج الأول — هو اللي بيفشل لو الصلاحية ناقصة. المواد تنضيف بعده، وممكن تكون مش موجودة أصلاً. */
+      const imgsToDrop = (Array.isArray(p.images) ? p.images : []).concat(Array.isArray(p.images_clean) ? p.images_clean : []);
       await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal' });
       await api('/rest/v1/product_materials?product_id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal', allowEmpty: true });
       m.close(); toast('اتحذف', 'ok'); route();
+      /* الملفات بتتشال بعد ما الصف يمسح — ولو فشلت بنقولها صريح بدل ما نسكت */
+      if (imgsToDrop.length) {
+        const sr = await storageRemove('product-images', imgsToDrop);
+        if (!sr.ok) alertBox('المنتج اتحذف من اللوحة، بس مش قادر أمسح ' + sr.failed.length + ' صورة من التخزين:\n' + sr.failed.slice(0, 6).join('\n') + '\nجرب تاني أو امسحها من لوحة Supabase.', 'الصور لسه في التخزين');
+      }
     } catch (e) { const msg = saveErrText(e); showFormErr(msg); toast('الحذف فشل: ' + msg, 'bad'); }
   }, 'حذف');
 }
