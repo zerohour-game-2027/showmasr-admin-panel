@@ -868,7 +868,31 @@ async function productEditor(id, presetCat, presetParent) {
       }
       /* صور اتشالت من المنتج: بنمسح ملفاتها من التخزين كمان عشان مايفضلوش يتامى */
       const removedImgs = (Array.isArray(p.images) ? p.images : []).filter(x => x && imgs.indexOf(x) < 0);
-      m.close(); toast('اتحفظ', 'ok'); route();
+      /* بعد الحفظ: بنقرا الصف من السيرفر ونقارن اللي بعتناه باللي رجع فعلاً.
+         «اتحفظ» مش بتتقال غير لما القيم اللي رجعت تطابق اللي طلبناه. */
+      let diffFields = [];
+      try {
+        const back = await api('/rest/v1/products?select=*&id=eq.' + encodeURIComponent(pid));
+        const got = Array.isArray(back) ? back[0] : null;
+        if (got) {
+          diffFields = Object.keys(body).filter(k => {
+            if (['images', 'images_clean', 'description', 'tiers', 'qty_discounts', 'print_grid', 'print_overlap_grid', 'opt1', 'opt2'].indexOf(k) >= 0) return false;
+            const a = body[k], b = got[k];
+            if (a === null || b === null) return (a === null) !== (b === null);
+            if (typeof a === 'number' || typeof b === 'number') return Number(a) !== Number(b);
+            if (typeof a === 'boolean' || typeof b === 'boolean') return !!a !== !!b;
+            if (typeof a === 'object') return false;
+            return String(a) !== String(b);
+          });
+        }
+      } catch (e) { }
+      m.close();
+      if (diffFields.length) {
+        toast('اتحفظ، بس السيرفر رجّع قيم مختلفة في: ' + diffFields.slice(0, 4).join('، '), 'bad');
+      } else {
+        toast('اتحفظ', 'ok');
+      }
+      route();
       if (removedImgs.length) {
         const sr = await storageRemove('product-images', removedImgs);
         if (!sr.ok) toast('اتحفظ، بس مش قادر أمسح ' + sr.failed.length + ' صورة قديمة من التخزين', 'bad');
