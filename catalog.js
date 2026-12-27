@@ -928,6 +928,7 @@ async function productEditor(id, presetCat, presetParent) {
          والقايمة اللي ورا مابتترسمش من جديد فالفلاتر والسكرول زي ما هما */
       window.__justSaved = pid;
       window.__justSavedAt = Date.now();
+      await siteBuildFlag('product', pid, Object.keys(body || {}));
       try { await productEditor(pid); } catch (e) { window.__justSaved = null; route(); }
       if (removedImgs.length) {
         const sr = await storageRemove('product-images', removedImgs);

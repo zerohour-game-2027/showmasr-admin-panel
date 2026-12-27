@@ -29,7 +29,7 @@ VIEWS.printopts = {
       const g = s => box.querySelector(s + '[data-id="' + id + '"]');
       const body = { name: g('.po-name').value.trim(), note: g('.po-note').value.trim() || null, sort: Number(g('.po-sort').value || 0), active: g('.po-active').checked };
       if (!body.name) { toast('اكتب الاسم', 'bad'); return; }
-      try { await api('/rest/v1/print_options?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body }); toast('اتحفظ', 'ok'); await load(); }
+      try { await api('/rest/v1/print_options?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body }); toast('اتحفظ', 'ok'); siteBuildFlag('print_option', id, Object.keys(body || {})); await load(); }
       catch (e) { toast('فشل: ' + e.message, 'bad'); }
     }
     function del(id) {

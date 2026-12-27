@@ -480,7 +480,7 @@ VIEWS.settings = {
                 method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal',
                 body: { key: 'store', value, updated_at: new Date().toISOString() }
               });
-              toast('الإعدادات اتحفظت', 'ok'); load();
+              toast('الإعدادات اتحفظت', 'ok'); siteBuildFlag('settings', 'store', Object.keys(value || {})); load();
             } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
           };
         }

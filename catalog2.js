@@ -95,7 +95,7 @@ VIEWS.categories = {
           if (!body.name) throw new Error('الاسم مطلوب');
           if (row) await api('/rest/v1/categories?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = body.name; await api('/rest/v1/categories', { method: 'POST', body, prefer: 'return=minimal' }); }
-          m.close(); toast('اتحفظ', 'ok'); CATS.list = []; c.load(); g.load();
+          m.close(); toast('اتحفظ', 'ok'); siteBuildFlag('category', row ? row.id : body.id, Object.keys(body)); CATS.list = []; c.load(); g.load();
         } catch (e) { toast('فشل: ' + e.message, 'bad'); }
       };
       m.foot.prepend(b);
@@ -230,7 +230,7 @@ VIEWS.categories = {
           if (!body.cat) throw new Error('اختار القسم الأول');
           if (row) await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = $('#g_id').value.trim() || ('g-' + Date.now().toString(36)); await api('/rest/v1/product_groups', { method: 'POST', body, prefer: 'return=minimal' }); }
-          m.close(); toast('اتحفظ', 'ok'); CATS.groups = []; g.load();
+          m.close(); toast('اتحفظ', 'ok'); siteBuildFlag('group', row ? row.id : body.id, Object.keys(body)); CATS.groups = []; g.load();
         } catch (e) { toast('فشل: ' + e.message, 'bad'); }
       };
       m.foot.prepend(b);
@@ -327,7 +327,7 @@ VIEWS.ads = {
           if (!body.media_path) throw new Error('ارفع ملف الإعلان الأول (زرار رفع جانب «ملف إعلان التطبيق»)');
           if (row) await api('/rest/v1/ads?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = $('#a_id').value.trim() || ('ad' + Date.now().toString(36)); await api('/rest/v1/ads', { method: 'POST', body, prefer: 'return=minimal' }); }
-          m.close(); toast('اتحفظ', 'ok'); v.load();
+          m.close(); toast('اتحفظ', 'ok'); siteBuildFlag('ad', row ? row.id : body.id, Object.keys(body)); v.load();
         } catch (e) { toast('فشل: ' + e.message, 'bad'); }
       };
       const del = document.createElement('button'); del.className = 'btn danger'; del.textContent = 'أرشفة';
@@ -400,7 +400,7 @@ VIEWS.platforms = {
           b.disabled = true;
           if (row) await api('/rest/v1/platforms?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=representation' });
           else { body.id = $('#pl_id').value.trim() || ('pf-' + Date.now().toString(36)); await api('/rest/v1/platforms', { method: 'POST', body, prefer: 'return=representation' }); }
-          m.close(); toast('اتحفظ', 'ok'); v.load();
+          m.close(); toast('اتحفظ', 'ok'); siteBuildFlag('platform', row ? row.id : body.id, Object.keys(body)); v.load();
         } catch (e) { b.disabled = false; fail(e.message || e); }
       };
       m.foot.prepend(b);

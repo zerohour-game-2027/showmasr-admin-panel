@@ -448,6 +448,30 @@ window.addEventListener('unhandledrejection', (ev) => {
   } catch (e) { }
 });
 
+/* ---------- طلب بناء الموقع ----------
+   الموقع بيقرا الكتالوج من /data/catalog.json اللي بيتولّد وقت البناء، فتعديل من اللوحة
+   مش بيوصل للموقع غير لما البناء يشتغل. بنكتب علامة في settings بعد كل حفظ ناجح،
+   والبناء بياخدها ويشغّل نفسه. مفيش أي توكن كتابة في المتصفح، ولو العلامة فشلت
+   الحفظ نفسه مابيتأثرش. */
+async function siteBuildFlag(kind, ref, fields) {
+  try {
+    const u = (S && S.sess && S.sess.user) || {};
+    const value = {
+      at: new Date().toISOString(),
+      by: String(u.email || u.id || 'admin'),
+      kind: String(kind || 'catalog'),
+      ref: ref ? String(ref) : null,
+      fields: Array.isArray(fields) ? fields.slice(0, 15) : null
+    };
+    await api('/rest/v1/settings?on_conflict=key', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: { key: 'site_build_request', value, updated_at: value.at }
+    });
+    return value;
+  } catch (e) { try { console.warn('site build flag failed', e); } catch (_) { } return null; }
+}
+
 /* ---------- حالة الموقع بعد الحفظ ----------
    الموقع بيقرا الكتالوج من /data/catalog.json اللي بيتولّد وقت بناء الموقع.
    يعني تعديل من اللوحة مش بيوصل للموقع غير لما البناء يشتغل. الدالة دي بتقارن اللي
