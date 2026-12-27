@@ -692,9 +692,9 @@ async function supportOpen(userId, sessionId, whoName) {
         <small id="langWarn" style="color:#b54708"></small></div>
       <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
         <button class="btn primary" id="sendReply">إرسال</button>
-        <button class="btn" id="langBtn"></button>
-        <button class="btn" id="sAllow" title="الإذن للمحادثة دي بس، وبيموت مع قفلها">رفع الصور في المحادثة دي: <b id="sAllowState">…</b></button>
-        <button class="btn" id="sAttach" style="display:none" title="إرفاق ملف للعميل">📎 مرفق</button>
+        <button class="btn" id="langBtn" style="min-width:74px"></button>
+        <button class="btn" id="sAllow" style="min-width:190px;justify-content:center" title="الإذن للمحادثة دي بس، وبيموت مع قفلها">رفع الصور في المحادثة دي: <b id="sAllowState" style="display:inline-block;min-width:46px;text-align:center">…</b></button>
+        <button class="btn" id="sAttach" style="visibility:hidden" title="إرفاق ملف للعميل">📎 مرفق</button>
         <input type="file" id="sAttachFile" style="display:none">
         <button class="btn" id="sClose" style="color:#b42318;border-color:#fda29b">إنهاء المحادثة</button>
         <div style="flex:1"></div>
@@ -733,6 +733,7 @@ async function supportOpen(userId, sessionId, whoName) {
           cur=!!(rows&&rows[0]&&rows[0].allow_attachments);
         }catch(e){}
         st.textContent=cur?'مفعّل':'مقفول';
+        st.style.display='inline-block'; st.style.minWidth='46px'; st.style.textAlign='center';
         st.style.color=cur?'#067647':'#b42318';
         btn.style.borderColor=cur?'#75e0a7':'';
       }
@@ -756,7 +757,8 @@ async function supportOpen(userId, sessionId, whoName) {
       async function paintAttach(){
         var ok=false;
         try { var rows = await api('/rest/v1/sm_support_sessions?select=allow_attachments&id=eq.' + encodeURIComponent(sessionId)); ok = !!(rows && rows[0] && rows[0].allow_attachments); } catch(e) {}
-        ab.style.display = ok ? '' : 'none';
+        /* visibility مش display: مكان الزرار محجوز دايمًا فالصف مش بيتلف تاني والزرار مبيتنطش */
+        ab.style.visibility = ok ? 'visible' : 'hidden';
       }
       paintAttach();
       window.__paintAttach = paintAttach;
