@@ -82,6 +82,21 @@ VIEWS.products = {
       <div id="pbulk"></div>
       <div id="ptab"></div></div>`;
     const body = $('#ptab');
+    /* تحديث تلقائي للقايمة وهي مفتوحة: أي إضافة/حذف/تعديل منتج من جهاز تاني لازم يبان
+       من غير F5 — بنعيد الرسم كل ٢٥ ثانية ولسه إحنا على شاشة المنتجات ومفيش فورم مفتوح. */
+    if (window.__prodTick) { clearInterval(window.__prodTick); window.__prodTick = null; }
+    const prodRefresh = () => {
+      if (S.page !== 'products' || tab !== 'list') return;
+      if (!document.body.contains(body) || document.querySelector('.modal-bg')) return;
+      drawFolders(body, q);
+    };
+    window.__prodTick = setInterval(prodRefresh, 25000);
+    if (window.__prodVis) document.removeEventListener('visibilitychange', window.__prodVis);
+    window.__prodVis = () => { if (!document.hidden) prodRefresh(); };
+    document.addEventListener('visibilitychange', window.__prodVis);
+    if (window.__prodFocus) window.removeEventListener('focus', window.__prodFocus);
+    window.__prodFocus = () => prodRefresh();
+    window.addEventListener('focus', window.__prodFocus);
     const paint = () => {
       $('#pseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
       if (tab === 'tax') { $('#pbulk').innerHTML = ''; VIEWS.categories.render(body); return; }

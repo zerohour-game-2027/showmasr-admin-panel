@@ -402,6 +402,25 @@ ${e && e.status === 401 ? '\n(الجلسة محتاجة تسجيل دخول تا
 }
 function nav(page) { location.hash = '#/' + page; }
 
+/* ---------- أي استثناء مش متوقع لازم يبان للمستخدم ----------
+   زرار بيرمي خطأ كان بيموت في صمت ومحدش يعرف ليه «الزرار مش بيعمل حاجة». */
+window.addEventListener('error', (ev) => {
+  try {
+    const msg = (ev && ev.message) || 'خطأ غير معروف';
+    if (/Script error/i.test(msg)) return;
+    if (typeof toast === 'function') toast('حصلت مشكلة غير متوقعة: ' + String(msg).slice(0, 160), 'bad');
+    if (typeof logErr === 'function') logErr(String(msg), 0, (ev && ev.filename ? ev.filename : '') + ':' + (ev && ev.lineno ? ev.lineno : ''));
+  } catch (e) { }
+});
+window.addEventListener('unhandledrejection', (ev) => {
+  try {
+    const r = ev && ev.reason;
+    const msg = (r && (r.message || r.msg)) || r || 'خطأ غير معروف';
+    if (typeof toast === 'function') toast('حصلت مشكلة: ' + String(msg).slice(0, 160), 'bad');
+    if (typeof logErr === 'function') logErr(String(msg), 0, 'unhandledrejection');
+  } catch (e) { }
+});
+
 /* ---------- dashboard — نفس شاشة «الرئيسية» في لوحة التطبيق ---------- */
 VIEWS.dashboard = {
   title: 'الرئيسية',

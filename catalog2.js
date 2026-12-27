@@ -236,6 +236,17 @@ VIEWS.categories = {
       m.foot.prepend(b);
     }
     g.load();
+    /* نفس الحكاية للفئات والأقسام: الجدول بيتحدّث لوحده وهو مفتوح */
+    if (window.__catTick) { clearInterval(window.__catTick); window.__catTick = null; }
+    const catRefresh = () => {
+      if (S.page !== 'products' && S.page !== 'categories') return;
+      if (!document.body.contains(el) || document.querySelector('.modal-bg')) return;
+      try { c.load(); g.load(); } catch (e) { }
+    };
+    window.__catTick = setInterval(catRefresh, 30000);
+    if (window.__catVis) document.removeEventListener('visibilitychange', window.__catVis);
+    window.__catVis = () => { if (!document.hidden) catRefresh(); };
+    document.addEventListener('visibilitychange', window.__catVis);
   }
 };
 

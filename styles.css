@@ -142,6 +142,9 @@ td.num{font-variant-numeric:tabular-nums}
   .head .search input{min-width:0;width:100%}
   .grid2,.grid3{grid-template-columns:1fr}
   .content{padding:14px}
+  /* شريط الفلاتر على الموبايل: القايمة بتاخد عرض نصها بدل ما يتقطع («تحت التن…») */
+  .panel .bar select{flex:1 1 auto;min-width:max-content;max-width:100%}
+  .panel .bar input{flex:1 1 140px;min-width:0}
 }
 
 /* شاشات متوسطة (لابتوب صغير / نافذة ضيقة): نفس شكل الديسكتوب بس بقائمة أيقونات ضيقة
