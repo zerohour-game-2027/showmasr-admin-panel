@@ -24,7 +24,7 @@ function imgPicker(o) {
       const url = await siteUpload(path, out.clean);
       inp.value = url;
       paint();
-      toast('الصورة اترفعت — هتظهر على الموقع خلال دقيقة', 'ok');
+      toast('الصورة اترفعت — هتظهر على الموقع خلال ٥ دقايق', 'ok');
     } catch (e) {
       const m = String(e.message || e);
       if (err) { err.style.display = ''; err.textContent = 'الصورة مش اترفعت: ' + m; }

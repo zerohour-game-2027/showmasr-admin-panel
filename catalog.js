@@ -581,7 +581,7 @@ async function productEditor(id, presetCat, presetParent) {
       const url = await siteUpload(shownPath, shown);
       siteUpload(cleanPath, out.clean).catch(() => {});
       imgs.push(url); drawImgs();
-      toast('الصورة اترفعت — هتظهر على الموقع خلال دقيقة', 'ok');
+      toast('الصورة اترفعت — هتظهر على الموقع خلال ٥ دقايق', 'ok');
     } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
   };
 
@@ -612,7 +612,7 @@ async function productEditor(id, presetCat, presetParent) {
           const url = await siteUpload(shownPath, out.clean);
           siteUpload('originals/' + shownPath, out.clean).catch(() => {});
           mats[idx].images = (mats[idx].images || []).concat([url]);
-          drawMats(); toast('الصورة اترفعت للخامة — هتظهر على الموقع خلال دقيقة', 'ok');
+          drawMats(); toast('الصورة اترفعت للخامة — هتظهر على الموقع خلال ٥ دقايق', 'ok');
         } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
       };
       fi.click();
