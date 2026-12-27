@@ -649,7 +649,12 @@ function showHelp() {
     try { bg = getComputedStyle(el).backgroundColor; } catch (e) { return; }
     var c = parse(bg);
     if (!c || c.a < 0.85) return;
-    var want = lum(c) < 0.5 ? ON_DARK : ON_LIGHT;
+    /* القاعدة: الأسود لو الخلفية فاتحة أو ملوّنة، والأبيض لو غامقة فعلاً.
+       عمليًا: بنختار اللون اللي تباينه أعلى، فالبرتقالي (وهو ملوّن) بياخد أسود. */
+    var l = lum(c);
+    var cBlack = (l + 0.05) / 0.05;
+    var cWhite = 1.05 / (l + 0.05);
+    var want = cBlack >= cWhite ? ON_LIGHT : ON_DARK;
     var have = parse(getComputedStyle(el).color);
     var target = want === ON_DARK ? WHITE : BLACK;
     if (!have || Math.abs(lum(have) - lum(target)) > 0.02) el.style.setProperty('color', want, 'important');

@@ -302,3 +302,6 @@ input,select,textarea{color:var(--on-light)}
 input::placeholder,textarea::placeholder{color:#5b6472;opacity:1}
 th{color:var(--on-light)}
 #pErrBox{color:var(--on-light)}
+
+/* سهم الفتح/القفل: كان رمادي فاتح على أبيض (2.5:1) — بقى غامق زي قاعدة الخلفية الفاتحة */
+.fold-a{color:var(--on-light-soft)}
