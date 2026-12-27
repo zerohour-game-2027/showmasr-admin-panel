@@ -621,3 +621,49 @@ function showHelp() {
     <p style="margin:0"><b>الأرقام صفر</b> معناها مفيش بيانات فعلًا، مش عطل.</p>
   </div>`;
 }
+
+
+/* ---------- قاعدة التباين (طلب محمود) ----------
+   أي عنصر له تعبئة (خلفية مش شفافة) بيتحدد لون نصه من لون الخلفية نفسه:
+   غامقة -> أبيض، فاتحة أو ملوّنة -> أسود. بتشتغل بعد كل رسم ولو الثيم اتغير. */
+(function () {
+  var ON_DARK = '#ffffff', ON_LIGHT = '#0b0f14';
+  var SEL = 'button,.btn,.pill,.tag,.mic,.seg button,th,td,.err-box,.toast,.chip,.wmchip,input,select,textarea,.card';
+  function parse(c) {
+    var m = String(c || '').match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    var p = m[1].split(',').map(parseFloat);
+    if (p.length < 3) return null;
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  }
+  function lum(c) {
+    function f(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+  var WHITE = { r: 255, g: 255, b: 255 }, BLACK = { r: 11, g: 15, b: 20 };
+  function fixOne(el) {
+    if (!el || el.nodeType !== 1) return;
+    /* استثناء واحد مقصود: زر الخطر — أحمر على أبيض بتباين 5.9:1 ومقصود يفضل أحمر. */
+    if (el.classList && el.classList.contains('danger')) return;
+    var bg;
+    try { bg = getComputedStyle(el).backgroundColor; } catch (e) { return; }
+    var c = parse(bg);
+    if (!c || c.a < 0.85) return;
+    var want = lum(c) < 0.5 ? ON_DARK : ON_LIGHT;
+    var have = parse(getComputedStyle(el).color);
+    var target = want === ON_DARK ? WHITE : BLACK;
+    if (!have || Math.abs(lum(have) - lum(target)) > 0.02) el.style.setProperty('color', want, 'important');
+  }
+  function contrastFix(root) {
+    var scope = (root && root.querySelectorAll) ? root : document;
+    if (scope !== document && scope.matches && scope.matches(SEL)) fixOne(scope);
+    if (scope.querySelectorAll) scope.querySelectorAll(SEL).forEach(fixOne);
+  }
+  var t = null;
+  function schedule() { clearTimeout(t); t = setTimeout(function () { contrastFix(document); }, 120); }
+  window.contrastFix = contrastFix;
+  document.addEventListener('DOMContentLoaded', function () { contrastFix(document); schedule(); });
+  try { new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] }); } catch (e) { }
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', schedule); } catch (e) { }
+  setInterval(function () { if (!document.hidden) contrastFix(document); }, 4000);
+})();

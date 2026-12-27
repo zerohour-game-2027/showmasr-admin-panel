@@ -282,3 +282,23 @@ details.adv[open]>summary{margin-bottom:4px;color:#101828}
 .nrow.unread{background:#fffaf5}
 .nrow .mic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center}
 .nrow .mic svg{width:18px;height:18px}
+
+
+/* ---------- قاعدة التباين (طلب محمود) ----------
+   أي عنصر له خلفية مليانة: النص أبيض لو الخلفية غامقة، وأسود لو الخلفية فاتحة أو ملوّنة.
+   ألوان البراند نفسها مالمسناهاش — بس لون النص فوقها. */
+:root{
+  --on-dark:#ffffff;
+  --on-light:#0b0f14;
+  --on-light-soft:#1f2937;
+}
+.btn,.btn.primary,.btn.danger,.login-card button,.brandmark .dot{color:var(--on-light)}
+.pill,.pill.ok,.pill.warn,.pill.bad,.pill.info,.tag{color:var(--on-light)}
+.seg button{color:var(--on-light-soft)}
+.seg button.on{background:#fff;color:var(--on-light)}
+.side,.side .top b,.side .who b,.nav a,.nav a:hover,.nav a.on,.side .who button,
+.toast,.toast.ok,.toast.bad,.ntile-n.has{color:var(--on-dark)}
+input,select,textarea{color:var(--on-light)}
+input::placeholder,textarea::placeholder{color:#5b6472;opacity:1}
+th{color:var(--on-light)}
+#pErrBox{color:var(--on-light)}
