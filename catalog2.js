@@ -110,7 +110,7 @@ VIEWS.categories = {
         try {
           const [rows, cats, prods] = await Promise.all([
             api('/rest/v1/product_groups?select=*&order=cat.asc,sort.asc'),
-            api('/rest/v1/categories?select=id,name&order=sort.asc'),
+            api('/rest/v1/categories?select=id,name,visible&order=sort.asc'),
             api('/rest/v1/products?select=id,group_id,active&limit=2000')
           ]);
           /* عدد منتجات كل فئة — الفئة من غير منتجات مش بتظهر في الموقع ولا التطبيق، فبنقولها في الجدول */
@@ -120,11 +120,9 @@ VIEWS.categories = {
             rows.map(r => {
               /* عمود «القسم» بيعرض اسم القسم الحالي مش الكود القديم — الاسم ممكن يتغيّر والكود ثابت */
               const catRow = cats.find(x => x.id === r.cat);
-              const offCat = r.cat && PROD_FIXED_CATS.indexOf(r.cat) < 0;
               const catTxt = !r.cat ? '<span class="muted">—</span>'
-                : esc(catRow ? catRow.name : r.cat)
-                  + (offCat ? ' <span class="pill warn" title="الموقع بيعرض ' + PROD_FIXED_CATS.join(' · ') + ' بس">مش من التلاتة</span>'
-                            : (catRow && catRow.name !== r.cat ? `<div class="muted mono" style="font-size:11px">${esc(r.cat)}</div>` : ''));
+                : (!catRow ? esc(r.cat) + ' <span class="pill warn">قسم مش موجود</span>'
+                           : esc(catRow.name) + (catRow.visible === false ? ' <span class="pill warn">مخفي في الموقع</span>' : ''));
               const pc = byG[r.id] || { all: 0, on: 0 };
               const pTxt = pc.on ? String(pc.on) + (pc.all > pc.on ? ` <span class="muted" style="font-size:11px">(${pc.all})</span>` : '')
                                  : '<span class="pill warn">مفيش — مش ظاهرة</span>';
@@ -139,7 +137,7 @@ VIEWS.categories = {
           box.querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => grpDelete(rows.find(x => x.id === b.getAttribute('data-gdel'))));
         } catch (e) { showErr(box, e); }
       },
-      onAdd: async () => grpEdit(null, await api('/rest/v1/categories?select=id,name&order=sort.asc'))
+      onAdd: async () => grpEdit(null, await api('/rest/v1/categories?select=id,name,visible,sort&order=sort.asc'))
     });
     /* حذف قسم: المنتجات اللي جواه بتمنع الحذف (بنقول السبب في نافذة مش توست).
        الفئات الفرعية الفاضية بتتمسح معاه في نفس الخطوة بعد تأكيد بيسمّيها. */
@@ -190,11 +188,11 @@ VIEWS.categories = {
       }, 'احذف');
     }
 
-    /* الفئة بتتحدد من التلاتة الأساسية بس (تغليف · طباعة · دعاية) — الموقع والتطبيق بيعرضوا التلاتة دول،
-       وأي فئة تحت قسم تاني أو من غير منتجات مش بتظهر خالص. */
+    /* القسم في الفئة اختيار من الأقسام اللي في اللوحة (مش كتابة حرة)، وبيتحدد لوحده على القسم
+       اللي فتحت الفئة منه. الموقع بيعرض أي قسم ظاهر عنده فئة فيها منتجات — عشان كده بنحذّر
+       لو القسم مخفي أو الفئة من غير منتجات. */
     async function grpEdit(row, cats, presetCat) {
-      const core = PROD_FIXED_CATS.slice();
-      const catName = (id) => { const c = (cats || []).find(x => x.id === id); return c ? (c.name || c.id) : id; };
+      const catsAll = (cats || []).slice().sort((a, b) => (a.sort == null ? 0 : a.sort) - (b.sort == null ? 0 : b.sort));
       let pAll = 0, pOn = 0;
       if (row) {
         try {
@@ -202,13 +200,16 @@ VIEWS.categories = {
           pAll = ps.length; pOn = ps.filter(x => x.active).length;
         } catch (e) { pAll = -1; }
       }
-      const badCat = row && row.cat && core.indexOf(row.cat) < 0 ? row.cat : '';
-      const def = row ? (core.indexOf(row.cat) >= 0 ? row.cat : '') : (core.indexOf(presetCat) >= 0 ? presetCat : '');
+      const cur = row && row.cat ? String(row.cat) : '';
+      const known = catsAll.some(c => c.id === cur);
+      const def = cur && known ? cur : (!cur && presetCat && catsAll.some(c => c.id === presetCat) ? presetCat : '');
       const catSel = (def ? '' : '<option value="" selected>— اختار القسم —</option>')
-        + core.map(id => `<option value="${esc(id)}" ${def === id ? 'selected' : ''}>${esc(catName(id))}</option>`).join('')
-        + (badCat ? `<option value="${esc(badCat)}" selected>${esc(catName(badCat))} — مش من التلاتة</option>` : '');
+        + catsAll.map(c => `<option value="${esc(c.id)}" ${def === c.id ? 'selected' : ''}>${esc(c.name || c.id)}${c.visible === false ? ' — مخفي في الموقع' : ''}</option>`).join('')
+        + (cur && !known ? `<option value="${esc(cur)}" selected>${esc(cur)} — القسم مش موجود</option>` : '');
       const warn = [];
-      if (badCat) warn.push('الفئة دي متسجلة تحت قسم «' + esc(catName(badCat)) + '» اللي مش من التلاتة (' + core.join(' · ') + ') — عشان كده مش ظاهرة في الموقع ولا التطبيق. اختار واحد من التلاتة واحفظ.');
+      const selRow = catsAll.find(c => c.id === (def || cur));
+      if (cur && !known) warn.push('الفئة دي متسجلة تحت قسم «' + cur + '» مش موجود في الأقسام — اختار قسم موجود واحفظ.');
+      if (selRow && selRow.visible === false) warn.push('القسم «' + (selRow.name || selRow.id) + '» مخفي في الموقع والتطبيق، فالفئة مش هتظهر لحد ما تظهر القسم.');
       if (!row) warn.push('الفئة الجديدة مش هتظهر في الموقع ولا التطبيق لحد ما تضيف لها منتج.');
       else if (pOn === 0) warn.push('الفئة دي ملهاش منتجات، فمش ظاهرة في الموقع ولا التطبيق لحد ما تضيف لها منتج.');
       const m = modal({ title: row ? 'تعديل فئة' : 'فئة جديدة' });
@@ -226,7 +227,7 @@ VIEWS.categories = {
         try {
           const body = { name: $('#g_name').value.trim(), description: $('#g_desc').value.trim() || null, cat: $('#g_cat').value, sort: Number($('#g_sort').value) || 0, active: $('#g_act').checked, image_url: $('#g_img').value.trim() || null };
           if (!body.name) throw new Error('الاسم مطلوب');
-          if (core.indexOf(body.cat) < 0) throw new Error('اختار القسم من التلاتة: ' + core.join(' · '));
+          if (!body.cat) throw new Error('اختار القسم الأول');
           if (row) await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = $('#g_id').value.trim() || ('g-' + Date.now().toString(36)); await api('/rest/v1/product_groups', { method: 'POST', body, prefer: 'return=minimal' }); }
           m.close(); toast('اتحفظ', 'ok'); CATS.groups = []; g.load();
