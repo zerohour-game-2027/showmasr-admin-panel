@@ -76,7 +76,7 @@ VIEWS.adreq = {
             catch (e) { fileNote = ' (الملفات ما اتمسحتش — امسحها من التخزين بإيدك)'; }
           }
           try {
-            await api('/rest/v1/sm_ad_requests?id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal' });
+            await rpc('sm_ad_request_delete', { p_id: String(id) });
             toast('اتحذف الطلب' + fileNote, fileNote ? 'bad' : 'ok');
             load();
           } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
