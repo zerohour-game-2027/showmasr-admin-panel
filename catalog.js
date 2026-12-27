@@ -222,9 +222,10 @@ async function wmApplyTo(ids, mode){
         const nm = siteImgName('.jpg');
         const seg = keySeg(id);
         const mPath = 'products/' + seg + '/' + nm, cPath = 'originals/products/' + seg + '/' + nm;
-        await siteUpload(mPath, mode === 'off' ? out.clean : out.marked);
-        await siteUpload(cPath, out.clean);
-        outImg.push(siteImgUrl(mPath)); outClean.push(siteImgUrl(cPath));
+        /* 2026-12-28: الرابط اللي بيتحفظ هو اللي الدالة رجّعته — المسار بيتولّد جوه السيرفر */
+        const mUrl = await siteUpload(mPath, mode === 'off' ? out.clean : out.marked);
+        const cUrl = await siteUpload(cPath, out.clean);
+        outImg.push(mUrl); outClean.push(cUrl);
       }
       await api('/rest/v1/products?id=eq.' + encodeURIComponent(id), {
         method: 'PATCH',

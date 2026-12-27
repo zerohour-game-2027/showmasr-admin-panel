@@ -13,11 +13,12 @@ function storageKey(prefix, ext, seed) {
   if (!s) s = 'x';
   return (prefix ? prefix + '-' : '') + s + '-' + Date.now().toString(36) + (ext || '.jpg');
 }
-/* صور الموقع: البايتات بتتحفظ في bucket «product-images» بنفس المسار اللي في الرابط،
-   والرابط بيبقى https://showmasr.com/img/<نفس المسار>. المزامنة بتاعة الموقع بتقرا الرابط،
-   تنزّل البايتات من نفس المسار، وتكتبها في المستودع — فأي اختلاف بين الاتنين بيكسر الصورة. */
+/* صور الموقع: البايتات بتتحفظ في مستودع الموقع نفسه عن طريق دالة الحافة avatar-set (dir=img/products|img/ads)،
+   والدالة بترجّع المسار اللي حفظت فيه، والرابط بيبقى https://showmasr.com/img/products/<اسم>.jpg.
+   2026-12-28: bucket «product-images» القديم مش موجود في المشروع أصلاً (NoSuchBucket)،
+   فأي رفع عليه كان بيرجع 400 والصورة ما بتوصلش للموقع خالص. */
 const SITE_IMG = 'https://showmasr.com/img/';
-const SITE_IMG_BUCKET = 'product-images';
+const SITE_UPLOAD_FN = SB + '/functions/v1/avatar-set';
 /* مفتاح آمن لجزء من المسار: إنجليزي/أرقام/شرطات بس (التخزين بيرفض العربي والمسافات) */
 function keySeg(s) {
   const v = String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -25,24 +26,45 @@ function keySeg(s) {
 }
 function siteImgUrl(path) { return SITE_IMG + String(path || '').replace(/^\/+/, ''); }
 /* بيرفع blob على المسار بالظبط ويرجّع رابط الموقع */
+/* المسار القديم (products/<id>/<file> أو originals/... أو org/<x>/<id>/<file>) بيتحوّل للمجلدين
+   الوحيدين اللي الدالة بتقبلهم. اسم الملف الدالة بتولّده بنفسها، فالمهم المجلد بس. */
+function siteUploadDir(path) {
+  const p = String(path || '').replace(/^\/+/, '');
+  if (!p) throw new Error('مسار الصورة فاضي.');
+  return /(^|\/)ads(\/|$)/.test(p) ? 'img/ads' : 'img/products';
+}
 async function siteUpload(path, blob) {
-  const key = String(path || '').replace(/^\/+/, '');
-  if (!key) throw new Error('مسار الصورة فاضي.');
-  const r = await fetch(UPLOAD_BASE + SITE_IMG_BUCKET + '/' + key.split('/').map(encodeURIComponent).join('/'), {
-    method: 'POST',
-    headers: { apikey: KEY, Authorization: 'Bearer ' + S.sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
-    body: blob
-  });
-  if (!r.ok) throw new Error(upErrMsg(r.status, await r.text().catch(() => '')));
-  return siteImgUrl(key);
+  const dir = siteUploadDir(path);
+  const fd = new FormData();
+  fd.append('file', blob, 'img.jpg');
+  fd.append('dir', dir);
+  let r, j = null;
+  try {
+    r = await fetch(SITE_UPLOAD_FN, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + ((S.sess && S.sess.access_token) || '') },
+      body: fd
+    });
+    j = await r.json().catch(() => null);
+  } catch (e) { throw new Error('الرفع فشل — مفيش اتصال بالسيرفر، جرّب تاني.'); }
+  if (!r.ok || !j || !j.ok) throw new Error(upErrMsg(r.status, JSON.stringify(j || {}), j && (j.error || j.message)));
+  const saved = String(j.path || '').replace(/^\/+/, '');
+  if (!saved) throw new Error('الرفع رجع من غير مسار — جرّب تاني.');
+  return siteImgUrl(saved);
 }
 /* اسم ملف إنجليزي مولّد: وقت + عشوائي */
 function siteImgName(ext) {
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7) + (ext || '.jpg');
 }
 /* رسالة رفع مفهومة بدل نص التخزين الخام */
-function upErrMsg(status, text) {
-  const t = String(text || '');
+function upErrMsg(status, text, code) {
+  const t = String(text || ''), c = String(code || '');
+  if (c === 'forbidden') return 'مش مسموح لك ترفع صور المنتجات — الحساب ده مش موظف.';
+  if (c === 'too_large') return 'الملف كبير أوي (الحد ٤ ميجا) — صغّره وجرّب تاني.';
+  if (c === 'no_file') return 'الصورة مش واصلة للسيرفر — جرّب ترفعها تاني.';
+  if (c === 'bad_dir') return 'مسار الصورة غلط — كلّم المطور.';
+  if (c === 'server_not_configured') return 'السيرفر مش متظبط للرفع دلوقتي — كلّم المالك.';
+  if (c === 'upload_failed') return 'السيرفر رفض يحفظ الصورة — جرّب تاني بعد شوية.';
   if (/invalid key|invalid_key/i.test(t)) return 'اسم الملف فيه حروف مش مسموحة في التخزين (عربي أو مسافات) — جرّب ترفع تاني.';
   if (status === 413 || /too large|exceeded the maximum/i.test(t)) return 'الملف كبير أوي — صغّره وجرّب تاني.';
   if (status === 401 || status === 403 || /policy|permission|unauthor|jwt/i.test(t)) return 'مش مسموح لك ترفع الملفات دي — كلّم مالك الحساب.';
@@ -445,7 +467,12 @@ async function storageRemove(bucket, paths) {
       headers: { apikey: KEY, Authorization: 'Bearer ' + (S.sess && S.sess.access_token), 'Content-Type': 'application/json' },
       body: JSON.stringify({ prefixes: list })
     });
-    if (!r.ok) throw new Error((await r.text()).slice(0, 160));
+    if (!r.ok) {
+      const t = await r.text();
+      /* البكت مش موجود = مفيش ملفات يتامى فيه؛ مش خطأ يستاهل تحذير للمالك */
+      if (/NoSuchBucket|Bucket not found/i.test(t)) return { ok: true, failed: [] };
+      throw new Error(t.slice(0, 160));
+    }
     return { ok: true, failed: [] };
   } catch (e) { return { ok: false, failed: list, error: (e && e.message) || String(e) }; }
 }
