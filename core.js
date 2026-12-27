@@ -326,12 +326,20 @@ function dock(opts) {
 
 function confirmBox(msg, onYes, yesLabel) {
   const m = modal({ title: 'تأكيد' });
-  m.body.innerHTML = `<p style="margin:0">${esc(msg)}</p>`;
+  m.body.innerHTML = `<p style="margin:0;line-height:1.9">${esc(msg).replace(/\n/g, '<br>')}</p>`;
   const b = document.createElement('button');
   b.className = 'btn primary'; b.textContent = yesLabel || 'تأكيد';
   b.onclick = async () => { m.close(); await onYes(); };
   const c = document.createElement('button'); c.className = 'btn'; c.textContent = 'إلغاء'; c.onclick = m.close;
   m.foot.prepend(b); m.foot.prepend(c);
+}
+/* رسالة لازم تتقري: نافذة بتفضل لحد ما تتقفل — مش توست بيطير قبل ما حد يشوفه */
+function alertBox(msg, title) {
+  const m = modal({ title: title || 'تنبيه' });
+  m.body.innerHTML = `<p style="margin:0;line-height:1.9">${esc(msg).replace(/\n/g, '<br>')}</p>`;
+  const b = document.createElement('button');
+  b.className = 'btn primary'; b.textContent = 'تمام'; b.onclick = m.close;
+  m.foot.prepend(b);
 }
 
 /* ---------- router ---------- */

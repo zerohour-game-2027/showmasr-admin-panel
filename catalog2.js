@@ -66,10 +66,12 @@ VIEWS.categories = {
           box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>الكود</th><th>ترتيب</th><th>ظاهر</th><th></th></tr></thead><tbody>` +
             rows.map(r => `<tr><td><b>${esc(r.name)}</b>${r.description ? `<div class="muted" style="font-size:12px;line-height:1.7;max-width:340px">${esc(String(r.description).slice(0,90))}${String(r.description).length > 90 ? '…' : ''}</div>` : ''}</td><td class="mono">${esc(r.id)}</td><td class="num">${r.sort == null ? '' : r.sort}</td>
               <td>${r.visible ? '<span class="pill ok">ظاهر</span>' : '<span class="pill">مخفي</span>'}</td>
-              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button><button class="btn sm danger" data-cdel="${esc(r.id)}">حذف</button></td></tr>`).join('') + '</tbody></table>'
+              <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button><button class="btn sm" data-gadd="${esc(r.id)}">+ فئة</button><button class="btn sm danger" data-cdel="${esc(r.id)}">حذف</button></td></tr>`).join('') + '</tbody></table>'
             : '<div class="empty">مفيش أقسام</div>';
           box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => catEdit(rows.find(x => x.id === b.getAttribute('data-e'))));
           box.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => catDelete(rows.find(x => x.id === b.getAttribute('data-cdel'))));
+          /* «+ فئة» من جوه القسم: القسم بيتحدد لوحده على القسم اللي فتحت منه */
+          box.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => grpEdit(null, rows, b.getAttribute('data-gadd')));
         } catch (e) { showErr(box, e); }
       },
       onAdd: () => catEdit(null)
@@ -106,19 +108,30 @@ VIEWS.categories = {
       load: async (box) => {
         box.innerHTML = '<div class="empty">جاري التحميل…</div>';
         try {
-          const [rows, cats] = await Promise.all([
+          const [rows, cats, prods] = await Promise.all([
             api('/rest/v1/product_groups?select=*&order=cat.asc,sort.asc'),
-            api('/rest/v1/categories?select=id,name&order=sort.asc')
+            api('/rest/v1/categories?select=id,name&order=sort.asc'),
+            api('/rest/v1/products?select=id,group_id,active&limit=2000')
           ]);
-          box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>القسم</th><th>ترتيب</th><th>مفعّل</th><th></th></tr></thead><tbody>` +
+          /* عدد منتجات كل فئة — الفئة من غير منتجات مش بتظهر في الموقع ولا التطبيق، فبنقولها في الجدول */
+          const byG = {};
+          (prods || []).forEach(p => { const k = p.group_id || ''; if (!k) return; const o = byG[k] || (byG[k] = { all: 0, on: 0 }); o.all++; if (p.active) o.on++; });
+          box.innerHTML = rows.length ? `<table><thead><tr><th>الاسم</th><th>القسم</th><th>ترتيب</th><th>مفعّل</th><th>منتجات</th><th></th></tr></thead><tbody>` +
             rows.map(r => {
               /* عمود «القسم» بيعرض اسم القسم الحالي مش الكود القديم — الاسم ممكن يتغيّر والكود ثابت */
               const catRow = cats.find(x => x.id === r.cat);
-              const catTxt = catRow ? esc(catRow.name) + (catRow.name !== r.cat ? `<div class="muted mono" style="font-size:11px">${esc(r.cat)}</div>` : '')
-                                     : (r.cat ? esc(r.cat) + ' <span class="pill warn">قسم مش موجود</span>' : '<span class="muted">—</span>');
+              const offCat = r.cat && PROD_FIXED_CATS.indexOf(r.cat) < 0;
+              const catTxt = !r.cat ? '<span class="muted">—</span>'
+                : esc(catRow ? catRow.name : r.cat)
+                  + (offCat ? ' <span class="pill warn" title="الموقع بيعرض ' + PROD_FIXED_CATS.join(' · ') + ' بس">مش من التلاتة</span>'
+                            : (catRow && catRow.name !== r.cat ? `<div class="muted mono" style="font-size:11px">${esc(r.cat)}</div>` : ''));
+              const pc = byG[r.id] || { all: 0, on: 0 };
+              const pTxt = pc.on ? String(pc.on) + (pc.all > pc.on ? ` <span class="muted" style="font-size:11px">(${pc.all})</span>` : '')
+                                 : '<span class="pill warn">مفيش — مش ظاهرة</span>';
               return `<tr><td><b>${esc(r.name)}</b><div class="muted mono">${esc(r.id)}</div>${r.description ? `<div class="muted" style="font-size:12px;line-height:1.7;max-width:340px">${esc(String(r.description).slice(0,90))}${String(r.description).length > 90 ? '…' : ''}</div>` : ''}</td><td>${catTxt}</td>
               <td class="num">${r.sort == null ? '' : r.sort}</td>
               <td>${r.active ? '<span class="pill ok">مفعّل</span>' : '<span class="pill">مخفي</span>'}</td>
+              <td class="num">${pTxt}</td>
               <td class="row-actions"><button class="btn sm" data-e="${esc(r.id)}">تعديل</button><button class="btn sm danger" data-gdel="${esc(r.id)}">حذف</button></td></tr>`;
             }).join('') + '</tbody></table>'
             : '<div class="empty">مفيش فئات</div>';
@@ -128,55 +141,82 @@ VIEWS.categories = {
       },
       onAdd: async () => grpEdit(null, await api('/rest/v1/categories?select=id,name&order=sort.asc'))
     });
-    /* حذف قسم: ممنوع لو عليه فئات فرعية أو منتجات — بنقول الأرقام بدل ما نسيب منتجات معلّقة.
-       الحذف نفسه بتأكيد، وبيتمسح صف واحد بس. */
+    /* حذف قسم: المنتجات اللي جواه بتمنع الحذف (بنقول السبب في نافذة مش توست).
+       الفئات الفرعية الفاضية بتتمسح معاه في نفس الخطوة بعد تأكيد بيسمّيها. */
     async function catDelete(row) {
       if (!row) return;
-      let gN = 0, pN = 0;
+      let gs = [], pN = 0;
       try {
-        const gs = await api('/rest/v1/product_groups?select=id&cat=eq.' + encodeURIComponent(row.id));
-        gN = (gs || []).length;
-        const ps = await api('/rest/v1/products?select=id&cat=eq.' + encodeURIComponent(row.id) + '&limit=1000');
-        pN = (ps || []).length;
-      } catch (e) { toast('مش قادر أتأكد من استخدامات القسم — جرّب تاني', 'bad'); return; }
-      if (gN || pN) {
-        toast('مش هينفع نحذف «' + row.name + '»: عليه ' + gN + ' فئة فرعية و' + pN + ' منتج. انقلهم لقسم تاني الأول.', 'bad');
+        gs = await api('/rest/v1/product_groups?select=id,name&cat=eq.' + encodeURIComponent(row.id)) || [];
+        const ps = await api('/rest/v1/products?select=id&cat=eq.' + encodeURIComponent(row.id) + '&limit=1000') || [];
+        pN = ps.length;
+      } catch (e) { alertBox('مش قادر أتأكد من اللي تحت القسم ده دلوقتي (' + e.message + ') — جرّب تاني بعد لحظة.', 'الحذف مش اتم'); return; }
+      if (pN) {
+        alertBox('القسم «' + row.name + '» فيه ' + pN + ' منتج، فمش هينفع يتحذف.\nانقل المنتجات لقسم تاني من شاشة المنتجات، وبعدين امسح القسم.', 'مش هينفع نحذف القسم');
         return;
       }
-      confirmBox('هتحذف القسم «' + row.name + '» نهائيًا؟ مش هيظهر في الموقع ولا التطبيق، والخطوة دي مش بترجع.', async () => {
+      const extra = gs.length ? '\nومعاه هيتحذف ' + gs.length + ' فئة فرعية: ' + gs.map(g => '«' + g.name + '»').join('، ') : '';
+      confirmBox('هتحذف القسم «' + row.name + '» نهائيًا؟' + extra + '\nمش هيظهر في الموقع ولا التطبيق، والخطوة دي مش بترجع.', async () => {
         try {
+          for (const g of gs) await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(g.id), { method: 'DELETE', prefer: 'return=minimal' });
           await api('/rest/v1/categories?id=eq.' + encodeURIComponent(row.id), { method: 'DELETE', prefer: 'return=minimal' });
-          toast('اتحذف القسم', 'ok'); CATS.list = []; c.load(); g.load();
-        } catch (e) { toast('الحذف فشل: ' + e.message, 'bad'); }
-      });
+          toast('اتحذف القسم' + (gs.length ? ' ومعاه ' + gs.length + ' فئة' : ''), 'ok');
+          CATS.list = []; c.load(); g.load();
+        } catch (e) {
+          alertBox('الحذف وقف: ' + e.message + '\nلو القسم لسه موجود، شوف الفئات الفرعية اللي تحته وامسحها الأول وجرّب تاني.', 'الحذف مش اتم');
+          c.load(); g.load();
+        }
+      }, 'احذف');
     }
-    /* حذف فئة فرعية: ممنوع لو عليها منتجات */
+    /* حذف فئة فرعية: المنتجات اللي عليها بتمنع الحذف — بنقول السبب في نافذة. */
     async function grpDelete(row) {
       if (!row) return;
       let pN = 0;
       try {
-        const ps = await api('/rest/v1/products?select=id&group_id=eq.' + encodeURIComponent(row.id) + '&limit=1000');
-        pN = (ps || []).length;
-      } catch (e) { toast('مش قادر أتأكد من منتجات الفئة — جرّب تاني', 'bad'); return; }
+        const ps = await api('/rest/v1/products?select=id&group_id=eq.' + encodeURIComponent(row.id) + '&limit=1000') || [];
+        pN = ps.length;
+      } catch (e) { alertBox('مش قادر أتأكد من منتجات الفئة دي دلوقتي (' + e.message + ') — جرّب تاني بعد لحظة.', 'الحذف مش اتم'); return; }
       if (pN) {
-        toast('مش هينفع نحذف «' + row.name + '»: عليها ' + pN + ' منتج. انقلهم لفئة تانية الأول.', 'bad');
+        alertBox('الفئة «' + row.name + '» فيها ' + pN + ' منتج، فمش هينفع تتحذف.\nانقل المنتجات لفئة تانية (أو امسحها) وبعدين امسح الفئة.', 'مش هينفع نحذف الفئة');
         return;
       }
       confirmBox('هتحذف الفئة «' + row.name + '» نهائيًا؟ الخطوة دي مش بترجع.', async () => {
         try {
           await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'DELETE', prefer: 'return=minimal' });
           toast('اتحذفت الفئة', 'ok'); CATS.groups = []; g.load(); c.load();
-        } catch (e) { toast('الحذف فشل: ' + e.message, 'bad'); }
-      });
+        } catch (e) {
+          alertBox('الحذف مش اتم: ' + e.message + '\nحدّث الصفحة وجرّب تاني، ولو كررت قوللي.', 'الحذف مش اتم');
+        }
+      }, 'احذف');
     }
 
-    function grpEdit(row, cats) {
+    /* الفئة بتتحدد من التلاتة الأساسية بس (تغليف · طباعة · دعاية) — الموقع والتطبيق بيعرضوا التلاتة دول،
+       وأي فئة تحت قسم تاني أو من غير منتجات مش بتظهر خالص. */
+    async function grpEdit(row, cats, presetCat) {
+      const core = PROD_FIXED_CATS.slice();
+      const catName = (id) => { const c = (cats || []).find(x => x.id === id); return c ? (c.name || c.id) : id; };
+      let pAll = 0, pOn = 0;
+      if (row) {
+        try {
+          const ps = await api('/rest/v1/products?select=id,active&group_id=eq.' + encodeURIComponent(row.id) + '&limit=2000') || [];
+          pAll = ps.length; pOn = ps.filter(x => x.active).length;
+        } catch (e) { pAll = -1; }
+      }
+      const badCat = row && row.cat && core.indexOf(row.cat) < 0 ? row.cat : '';
+      const def = row ? (core.indexOf(row.cat) >= 0 ? row.cat : '') : (core.indexOf(presetCat) >= 0 ? presetCat : '');
+      const catSel = (def ? '' : '<option value="" selected>— اختار القسم —</option>')
+        + core.map(id => `<option value="${esc(id)}" ${def === id ? 'selected' : ''}>${esc(catName(id))}</option>`).join('')
+        + (badCat ? `<option value="${esc(badCat)}" selected>${esc(catName(badCat))} — مش من التلاتة</option>` : '');
+      const warn = [];
+      if (badCat) warn.push('الفئة دي متسجلة تحت قسم «' + esc(catName(badCat)) + '» اللي مش من التلاتة (' + core.join(' · ') + ') — عشان كده مش ظاهرة في الموقع ولا التطبيق. اختار واحد من التلاتة واحفظ.');
+      if (!row) warn.push('الفئة الجديدة مش هتظهر في الموقع ولا التطبيق لحد ما تضيف لها منتج.');
+      else if (pOn === 0) warn.push('الفئة دي ملهاش منتجات، فمش ظاهرة في الموقع ولا التطبيق لحد ما تضيف لها منتج.');
       const m = modal({ title: row ? 'تعديل فئة' : 'فئة جديدة' });
-      m.body.innerHTML = `<div class="grid2">
+      m.body.innerHTML = `${warn.length ? `<div class="err-box" style="margin:0 0 12px;background:#fdf8ec;border-color:#f0d9a8;color:#7a5200">${warn.join('<br>')}</div>` : ''}<div class="grid2">
         <div class="field"><label>الاسم *</label><input id="g_name" value="${esc(row ? row.name : '')}"></div>
         <div class="field" style="grid-column:1/-1"><label>الوصف (بيظهر تحت اسم الفئة في الموقع)</label><textarea id="g_desc" rows="3" placeholder="سيبه فاضي لو مش عايز وصف يظهر">${esc(row && row.description ? row.description : '')}</textarea></div>
         <div class="field"><label>الكود (id)</label><input id="g_id" value="${esc(row ? row.id : '')}" ${row ? 'disabled' : ''} placeholder="g-..."></div>
-        <div class="field"><label>القسم</label><select id="g_cat">${cats.map(x => `<option value="${esc(x.id)}" ${row && row.cat === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>القسم</label><select id="g_cat">${catSel}</select></div>
         <div class="field"><label>الترتيب</label><input id="g_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
         ${imgFieldHtml({ input: 'g_img', btn: 'g_imgbtn', file: 'g_imgfile', prev: 'g_imgprev', err: 'g_imgerr' }, row && row.image_url)}
       </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="g_act" ${!row || row.active ? 'checked' : ''}> مفعّل</label>`;
@@ -186,6 +226,7 @@ VIEWS.categories = {
         try {
           const body = { name: $('#g_name').value.trim(), description: $('#g_desc').value.trim() || null, cat: $('#g_cat').value, sort: Number($('#g_sort').value) || 0, active: $('#g_act').checked, image_url: $('#g_img').value.trim() || null };
           if (!body.name) throw new Error('الاسم مطلوب');
+          if (core.indexOf(body.cat) < 0) throw new Error('اختار القسم من التلاتة: ' + core.join(' · '));
           if (row) await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = $('#g_id').value.trim() || ('g-' + Date.now().toString(36)); await api('/rest/v1/product_groups', { method: 'POST', body, prefer: 'return=minimal' }); }
           m.close(); toast('اتحفظ', 'ok'); CATS.groups = []; g.load();

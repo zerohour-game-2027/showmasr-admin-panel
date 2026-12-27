@@ -101,7 +101,7 @@ function drawBulkBar(box, q, rows) {
   const el = $('#pbulk'); if (!el) return;
   const n = PSTATE.sel.size;
   if (!n) { el.innerHTML = ''; return; }
-  const cats = CATS.list.map(c => `<option value="${esc(c.name || c.id)}">${esc(c.name || c.id)}</option>`).join('');
+  const cats = PROD_FIXED_CATS.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   el.innerHTML = `<div class="bulkbar">
     <b>${n} منتج محدد</b><div class="sp"></div>
     <button class="btn sm" data-bulk="show">إظهار</button>
@@ -369,8 +369,8 @@ async function productEditor(id, presetCat, presetParent) {
   /* المنتجات المرفقة: منتجات parent_id بتاعها = المنتج ده */
   let kids = [];
   if (id) { try { kids = await api('/rest/v1/products?select=id,name,base,min_qty,step,images,active,print_min,sort&parent_id=eq.' + encodeURIComponent(id) + '&order=sort.asc') || []; } catch (e) { kids = []; } }
-  const catVals = [];
-  CATS.list.forEach(c => { const n = c.name || c.id; if (catVals.indexOf(n) < 0) catVals.push(n); });
+  /* قسم المنتج من التلاتة الأساسية بس — أي قسم تاني الموقع مش بيعرضه خالص */
+  const catVals = PROD_FIXED_CATS.slice();
   /* أنظمة التسعير المعروفة + أي قيمة محفوظة مش معروفة بتتضاف زي ما هي عشان الحفظ ما يغيّرهاش */
   const curPmode = p.pricing_mode || 'legacy';
   const pmodeOpts = [['legacy', 'سعر أساسي + شرائح (الافتراضي)'], ['simple', 'سعر واحد لكل قطعة (simple)'], ['tier', 'شرائح سعرية (tier)'], ['material', 'مواد / مقاسات (material)']];
