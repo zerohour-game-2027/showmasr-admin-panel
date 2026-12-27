@@ -239,7 +239,14 @@ async function wmApplyTo(ids, mode){
 }
 
 /* نفس تقسيم لوحة التطبيق: فولدر لكل قسم، والمنتجات جواه، و«+ منتج في <القسم>» تحت */
+/* الرسم الواحد بيمنع رسم تاني في نفس الوقت — التحديث التلقائي كان ممكن يبدأ رسم
+   والتحديث اليدوي يبدأ رسم تاني، فالقايمة تفضل على «جاري التحميل…» */
 async function drawFolders(box, q) {
+  if (window.__prodBusy) return;
+  window.__prodBusy = true;
+  try { await drawFoldersInner(box, q); } finally { window.__prodBusy = false; }
+}
+async function drawFoldersInner(box, q) {
   box.innerHTML = '<div class="empty">جاري التحميل…</div>';
   const f = ['select=id,name,cat,group_id,active,hot,sort,base,per,min_qty,print_min,print_mode,print_note,print_kind,print_faces_max,qty_unit,images,product_materials(prices,active)'];
   if (q) f.push('or=(name.ilike.*' + encodeURIComponent(q) + '*,id.ilike.*' + encodeURIComponent(q) + '*)');
