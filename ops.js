@@ -346,14 +346,15 @@ async function orderOpen(id) {
         toast('اتعدلت الكمية', 'ok'); await reopen();
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
     });
-    m.body.querySelectorAll('[data-qd]').forEach(b => b.onclick = async () => {
+    m.body.querySelectorAll('[data-qd]').forEach(b => b.onclick = () => {
       const itId = b.getAttribute('data-qd');
-      if (!confirm('ألغي البند من الطلب؟')) return;
-      try {
-        await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { cancelled_at: new Date().toISOString() }, prefer: 'return=representation' });
-        await refreshOrderTotals(); await audit('order_item_del', itId);
-        toast('اتلغى البند', 'ok'); await reopen();
-      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      confirmBox('ألغي البند من الطلب؟', async () => {
+        try {
+          await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { cancelled_at: new Date().toISOString() }, prefer: 'return=representation' });
+          await refreshOrderTotals(); await audit('order_item_del', itId);
+          toast('اتلغى البند', 'ok'); await reopen();
+        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      }, 'إلغاء البند');
     });
     (async () => {
       try {

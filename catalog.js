@@ -135,21 +135,23 @@ function drawBulkBar(box, q, rows) {
     if (!cat) return;
     apply({ cat: cat, group_id: null }, 'اتنقلوا لقسم ' + cat);
   };
-  el.querySelector('[data-bulk="wm"]').onclick = async () => {
+  el.querySelector('[data-bulk="wm"]').onclick = () => {
     const ids = Array.from(PSTATE.sel);
     if (!ids.length) return;
-    if (!confirm('هيتعمل علامة مائية على صور ' + ids.length + ' منتج بالشبكة المدوّرة زي المرجع. العملية بتاخد وقت على قد عدد الصور. تكمل؟')) return;
-    el.querySelectorAll('button').forEach(b => b.disabled = true);
-    await wmApplyTo(ids, 'auto');
-    PSTATE.sel.clear(); drawFolders(box, q);
+    confirmBox('هيتعمل علامة مائية على صور ' + ids.length + ' منتج بالشبكة المدوّرة زي المرجع. العملية بتاخد وقت على قد عدد الصور. تكمل؟', async () => {
+      el.querySelectorAll('button').forEach(b => b.disabled = true);
+      await wmApplyTo(ids, 'auto');
+      PSTATE.sel.clear(); drawFolders(box, q);
+    }, 'كمّل');
   };
-  el.querySelector('[data-bulk="wmoff"]').onclick = async () => {
+  el.querySelector('[data-bulk="wmoff"]').onclick = () => {
     const ids = Array.from(PSTATE.sel);
     if (!ids.length) return;
-    if (!confirm('هيتمسح تأثير العلامة من صور ' + ids.length + ' منتج (بيرجع للنسخة النضيفة من images_clean). تكمل؟')) return;
-    el.querySelectorAll('button').forEach(b => b.disabled = true);
-    await wmApplyTo(ids, 'off');
-    PSTATE.sel.clear(); drawFolders(box, q);
+    confirmBox('هيتمسح تأثير العلامة من صور ' + ids.length + ' منتج (بيرجع للنسخة النضيفة من images_clean). تكمل؟', async () => {
+      el.querySelectorAll('button').forEach(b => b.disabled = true);
+      await wmApplyTo(ids, 'off');
+      PSTATE.sel.clear(); drawFolders(box, q);
+    }, 'كمّل');
   };
   /* كان prompt() المتصفح — جوه WebView تطبيق الإدارة مش شغال */
   el.querySelector('[data-bulk="price"]').onclick = () => {

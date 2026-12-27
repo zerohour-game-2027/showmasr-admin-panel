@@ -32,10 +32,12 @@ VIEWS.printopts = {
       try { await api('/rest/v1/print_options?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body }); toast('اتحفظ', 'ok'); await load(); }
       catch (e) { toast('فشل: ' + e.message, 'bad'); }
     }
-    async function del(id) {
-      if (!confirm('حذف النوع ده؟ المنتجات اللي مربوطة بيه هتفضل من غير وصف طباعة.')) return;
-      try { await api('/rest/v1/print_options?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); toast('اتحذف', 'ok'); await load(); }
-      catch (e) { toast('فشل: ' + e.message, 'bad'); }
+    function del(id) {
+      /* confirm() بتاع المتصفح بيرجع false جوه WebView — بنستخدم مودال اللوحة */
+      confirmBox('حذف النوع ده؟ المنتجات اللي مربوطة بيه هتفضل من غير وصف طباعة.', async () => {
+        try { await api('/rest/v1/print_options?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); toast('اتحذف', 'ok'); await load(); }
+        catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      }, 'حذف');
     }
     /* كان prompt() المتصفح — جوه WebView تطبيق الإدارة بيرجع فاضي والزرار يبقى مش بيعمل حاجة */
     $('#poNew').onclick = () => {

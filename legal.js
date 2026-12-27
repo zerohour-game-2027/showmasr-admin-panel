@@ -39,7 +39,7 @@ VIEWS.legal = {
         const id = b.getAttribute('data-save');
         const t = box.querySelector('[data-title="' + id + '"]').value.trim();
         const bd = box.querySelector('[data-body="' + id + '"]').value;
-        if (!t || !bd.trim()) { alert('العنوان والنص مطلوبين'); return; }
+        if (!t || !bd.trim()) { toast('العنوان والنص مطلوبين', 'bad'); return; }
         b.disabled = true; b.textContent = 'بيحفظ…';
         try {
           const r = await api('/rest/v1/legal_docs?id=eq.' + encodeURIComponent(id), {
@@ -48,7 +48,7 @@ VIEWS.legal = {
           if (!Array.isArray(r) || !r.length) throw new Error('مفيش صف اتغير — الحفظ للمالك بس، أو السجل مش موجود');
           b.textContent = 'اتحفظ ✓';
           setTimeout(() => { b.textContent = 'حفظ'; b.disabled = false; }, 1800);
-        } catch (e) { b.disabled = false; b.textContent = 'حفظ'; alert(e.message || 'مش قادر أحفظ'); }
+        } catch (e) { b.disabled = false; b.textContent = 'حفظ'; toast('مش قادر أحفظ: ' + (e.message || e), 'bad'); }
       });
     }
     el.querySelector('#lgReload').onclick = load;

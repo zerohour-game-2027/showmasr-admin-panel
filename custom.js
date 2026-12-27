@@ -69,7 +69,7 @@ VIEWS.custom = {
         b.disabled = true;
         const u = await cuFileUrl(b.getAttribute('data-path'));
         b.disabled = false;
-        if (!u) { alert('مش قادر أفتح الملف'); return; }
+        if (!u) { toast('مش قادر أفتح الملف', 'bad'); return; }
         window.open(u, '_blank', 'noopener');
       });
       list.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
@@ -78,14 +78,14 @@ VIEWS.custom = {
         const pr = list.querySelector('[data-price="' + id + '"]').value.trim();
         const rp = list.querySelector('[data-reply="' + id + '"]').value.trim();
         const body = { status: st, reply_text: rp || null, reply_price: pr === '' ? null : Number(pr) };
-        if (pr !== '' && !isFinite(body.reply_price)) { alert('السعر لازم يكون رقم'); return; }
+        if (pr !== '' && !isFinite(body.reply_price)) { toast('السعر لازم يكون رقم', 'bad'); return; }
         b.disabled = true; b.textContent = 'بيحفظ…';
         try {
           const r = await api('/rest/v1/sm_custom_requests?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body });
           if (!Array.isArray(r) || !r.length) throw new Error('مفيش صف اتغير — يمكن مفيش صلاحية');
           b.textContent = 'اتحفظ ✓';
           setTimeout(() => { b.textContent = 'حفظ'; b.disabled = false; }, 1800);
-        } catch (e) { b.disabled = false; b.textContent = 'حفظ'; alert(e.message || 'مش قادر أحفظ'); }
+        } catch (e) { b.disabled = false; b.textContent = 'حفظ'; toast('مش قادر أحفظ: ' + (e.message || e), 'bad'); }
       });
     }
     el.querySelector('#cuReload').onclick = load;

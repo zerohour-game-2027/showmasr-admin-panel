@@ -67,7 +67,7 @@ VIEWS.adreq = {
         b.disabled = true;
         const u = await adFileUrl(b.getAttribute('data-path'));
         b.disabled = false;
-        if (!u) { alert('مش قادر أفتح الملف'); return; }
+        if (!u) { toast('مش قادر أفتح الملف', 'bad'); return; }
         window.open(u, '_blank', 'noopener');
       });
       list.querySelectorAll('[data-st]').forEach(s => s.onchange = async () => {
@@ -78,7 +78,7 @@ VIEWS.adreq = {
           const r = await api('/rest/v1/sm_ad_requests?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: v } });
           if (!Array.isArray(r) || !r.length) throw new Error('مفيش صف اتغير — يمكن مفيش صلاحية');
           s.disabled = false;
-        } catch (e) { s.disabled = false; alert(e.message || 'مش قادر أغيّر الحالة'); }
+        } catch (e) { s.disabled = false; toast('مش قادر أغيّر الحالة: ' + (e.message || e), 'bad'); }
       });
     }
     el.querySelector('#adReload').onclick = load;

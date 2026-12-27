@@ -32,7 +32,7 @@ VIEWS.pwrequests = {
       list.querySelectorAll('[data-done]').forEach(b => b.onclick = async () => {
         b.disabled = true;
         try { await api('/rest/v1/rpc/admin_dismiss_password_request', { method: 'POST', body: { p_id: b.getAttribute('data-done') } }); await load(); }
-        catch (e) { b.disabled = false; alert(e.message || 'مش قادر أقفل الطلب'); }
+        catch (e) { b.disabled = false; toast('مش قادر أقفل الطلب: ' + (e.message || e), 'bad'); }
       });
     }
     el.querySelector('#pwReload').onclick = load;
