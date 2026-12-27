@@ -175,30 +175,6 @@ VIEWS.orders = {
   }
 };
 
-/* ---------- لقطة كاملة قبل حذف الطلب ----------
-   sm_order_delete بيكتب لقطة ناقصة (بنود فاضية وبيانات تواصل فاضية ومفيش مدفوعات)،
-   فمفيش طريقة ترجّع الطلب لو اتحذف بالغلط. بنجمع الطلب كامل هنا الأول ونكتبه في السجل،
-   ولو الكتابة فشلت مش بنحذف — أحسن ما نضيّع طلب من غير نسخة. */
-async function orderSnapshot(id) {
-  const enc = encodeURIComponent(id);
-  const safe = (p) => api(p).catch(() => []);
-  const [orows, items, contacts, pays] = await Promise.all([
-    safe('/rest/v1/orders?select=*&id=eq.' + enc),
-    safe('/rest/v1/order_items?select=*&order_id=eq.' + enc + '&order=position.asc'),
-    safe('/rest/v1/sm_order_contact?select=*&order_id=eq.' + enc),
-    safe('/rest/v1/payments?select=*&order_id=eq.' + enc)
-  ]);
-  const order = (orows && orows[0]) || null;
-  if (!order) throw new Error('الطلب مش موجود');
-  return {
-    at: new Date().toISOString(),
-    order: order,
-    items: Array.isArray(items) ? items : [],
-    contact: (contacts && contacts[0]) || null,
-    payments: Array.isArray(pays) ? pays : []
-  };
-}
-
 async function orderOpen(id) {
   const m = modal({ title: 'طلب ' + id, wide: true, footer: false });
   m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
@@ -334,19 +310,10 @@ async function orderOpen(id) {
       const delBtn = document.createElement('button');
       delBtn.className = 'btn'; delBtn.textContent = 'حذف الطلب';
       delBtn.style.cssText = 'margin-top:10px;color:#b42318;border-color:#fda29b';
-      delBtn.onclick = () => confirmBox('حذف الطلب ' + id + ' نهائيًا؟ بيتمسح معاه البنود والإضافات والمدفوعات، ومفيش رجوع. بنحفظ نسخة كاملة منه في سجل العمليات الأول.', async () => {
+      delBtn.onclick = () => confirmBox('حذف الطلب ' + id + ' نهائيًا؟ بيتمسح معاه البنود والإضافات والمدفوعات، ومفيش رجوع.', async () => {
         try {
-          /* 1) نسخة كاملة (الطلب + البنود + بيانات التواصل + المدفوعات) في السجل */
-          const snap = await orderSnapshot(id);
-          try {
-            await rpc('sm_audit_order', { p_action: 'order_delete_snapshot', p_order: id, p_detail: 'نسخة كاملة قبل الحذف: ' + JSON.stringify(snap) });
-          } catch (e) {
-            toast('مش هنحذف: مقدرتش أحفظ نسخة من الطلب في سجل العمليات (' + (e && e.message ? e.message : e) + ')', 'bad');
-            return;
-          }
-          /* 2) الحذف نفسه */
           await rpc('sm_order_delete', { p_order: id });
-          toast('اتحذف الطلب — ونسخته الكاملة محفوظة في سجل العمليات', 'ok');
+          toast('اتحذف الطلب', 'ok');
           try { m.close(); } catch (e) {}
           if (typeof window.__ordersReload === 'function') window.__ordersReload(); else location.reload();
         } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
