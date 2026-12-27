@@ -693,7 +693,7 @@ async function supportOpen(userId, sessionId, whoName) {
       <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
         <button class="btn primary" id="sendReply">إرسال</button>
         <button class="btn" id="langBtn" style="min-width:74px"></button>
-        <button class="btn" id="sAllow" style="min-width:190px;justify-content:center" title="الإذن للمحادثة دي بس، وبيموت مع قفلها">رفع الصور في المحادثة دي: <b id="sAllowState" style="display:inline-block;min-width:46px;text-align:center">…</b></button>
+        <button class="btn" id="sAllow" style="min-width:190px;justify-content:center" title="الإذن للمحادثة دي بس، وبيموت مع قفلها">رفع الصور في المحادثة دي: <b id="sAllowState" style="display:inline-block;width:56px;min-width:56px;text-align:center;overflow:hidden">…</b></button>
         <button class="btn" id="sAttach" style="visibility:hidden" title="إرفاق ملف للعميل">📎 مرفق</button>
         <input type="file" id="sAttachFile" style="display:none">
         <button class="btn" id="sClose" style="color:#b42318;border-color:#fda29b">إنهاء المحادثة</button>
