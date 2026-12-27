@@ -504,7 +504,7 @@ async function productEditor(id, presetCat, presetParent) {
 
   <div class="sect"><h4>الصور والفيديو</h4>
     <div id="imgList"></div>
-    <div class="imgrow"><input id="imgNew" placeholder="اسم ملف الصورة في bucket product-images (مثال: p8.jpg)"><button class="btn sm" id="imgAdd">إضافة</button></div>
+    <div class="imgrow"><input id="imgNew" placeholder="رابط الصورة الكامل أو اسم ملف على الموقع (مثال: https://showmasr.com/img/products/p8.jpg)"><button class="btn sm" id="imgAdd">إضافة</button></div>
     <div class="imgrow"><input id="imgUpload" type="file" accept="image/*"><button class="btn sm" id="imgUpBtn">رفع صورة جديدة</button></div>
     <div class="muted" style="font-size:12px;margin:6px 0 2px">المقاس المثالي للصورة: 1024×1024 مربع (1:1) — زي كارت التطبيق. أي صورة مش مربعة بتتقص من الجوانب في الكروت.</div>
     <div class="grid2" style="margin-top:10px">

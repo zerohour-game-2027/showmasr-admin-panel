@@ -25,14 +25,18 @@ function keySeg(s) {
   return v || 'x';
 }
 function siteImgUrl(path) { return SITE_IMG + String(path || '').replace(/^\/+/, ''); }
-/* بيرفع blob على المسار بالظبط ويرجّع رابط الموقع */
-/* المسار القديم (products/<id>/<file> أو originals/... أو org/<x>/<id>/<file>) بيتحوّل للمجلدين
-   الوحيدين اللي الدالة بتقبلهم. اسم الملف الدالة بتولّده بنفسها، فالمهم المجلد بس. */
+/* المسار القديم (products/<id>/<file> أو originals/... أو org/<x>/<id>/<file>) بيتحوّل لمجلد من الاتنين
+   اللي الدالة بتقبلهم. الدالة بتضيف اسم ملف عشوائي جوه المجلد اللي بنبعته،
+   فالرابط اللي بيترجع هو المصدر الوحيد للمسار الفعلي. */
 function siteUploadDir(path) {
   const p = String(path || '').replace(/^\/+/, '');
   if (!p) throw new Error('مسار الصورة فاضي.');
-  return /(^|\/)ads(\/|$)/.test(p) ? 'img/ads' : 'img/products';
+  const folder = /(^|\/)ads(\/|$)/.test(p) ? 'img/ads' : 'img/products';
+  let base = String(p.split('/').pop() || '').replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  if (!base) base = 'img';
+  return folder + '/' + base + '-' + Date.now().toString(36);
 }
+/* بيرفع الصورة على الموقع عن طريق دالة الحافة ويرجّع الرابط اللي الموقع بيخدمه فعلاً */
 async function siteUpload(path, blob) {
   const dir = siteUploadDir(path);
   const fd = new FormData();
