@@ -44,7 +44,7 @@ const LIVE = {
   hit(table) {
     /* لو فيه نافذة تعديل مفتوحة، منلمسش الشاشة عشان ما نضيّعش اللي بيتكتب */
     if (document.querySelector('.modal-bg')) return;
-    if (table === 'orders' && typeof window.__ordersLive === 'function') { try { window.__ordersLive({}); } catch (e) { } }
+    if ((table === 'orders' || table === 'order_notes' || table === 'payments') && typeof window.__ordersLive === 'function') { try { window.__ordersLive({}); } catch (e) { } }
     const scr = this.SCREEN[table];
     if (scr && S.page === scr && typeof go === 'function') {
       if (table === 'orders' || table === 'order_notes' || table === 'payments') return; /* الطلبات عندها تحميلها الخاص */

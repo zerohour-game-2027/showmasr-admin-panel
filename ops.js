@@ -139,7 +139,7 @@ VIEWS.orders = {
         await fillMissingNames(r.rows);
         box.innerHTML = r.rows.length ? `<table><thead><tr><th>الطلب</th><th>العميل</th><th>الحالة</th><th>عدد البنود</th><th>الإجمالي</th><th>الشحن</th><th>تاريخ</th><th></th></tr></thead><tbody>` +
           r.rows.map(o => `<tr>
-            <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}${o.src_campaign ? ' <span class="pill info" title="حملة">' + esc(o.src_campaign) + '</span>' : ''}</td>
+            <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}${(o.notes && String(o.notes).trim()) ? ' <span class="pill" title="' + esc(String(o.notes)) + '">ملاحظة</span>' : ''}${o.src_campaign ? ' <span class="pill info" title="حملة">' + esc(o.src_campaign) + '</span>' : ''}</td>
             <td>${o.user_id ? (esc(custLabel(o)) || '<span class="muted">عميل مسجل</span>') : '<span class="pill info">زائر</span>' + (o.customer_name ? ' <span class="muted">' + esc(o.customer_name) + '</span>' : '')}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
             <td class="num">${money((o.subtotal != null && o.subtotal !== '') ? o.subtotal : (o.est_price != null ? o.est_price : 0))}</td><td class="num">${money(o.shipping_amount)}</td><td class="nowrap">${dt(o.created_at)}</td>
             <td class="row-actions"><button class="btn sm" data-o="${esc(o.id)}">فتح</button></td></tr>`).join('') + '</tbody></table>' +
@@ -292,6 +292,10 @@ async function orderOpen(id) {
           <div class="field"><label>&nbsp;</label><button class="btn primary sm" id="depAdd">تسجيل دفعة</button></div>
         </div>
       </div>
+      ${(o.notes && String(o.notes).trim()) ? `<div class="sect"><h4>ملاحظة العميل</h4>
+        <div style="background:#fff8ec;border:1px solid #f3dcb3;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.9;white-space:pre-wrap">${esc(String(o.notes))}</div>
+        <div class="muted" style="font-size:11px;margin-top:6px">دي كلمة العميل نفسه وقت الطلب — للقراءة بس.</div>
+      </div>` : ''}
       <div class="sect"><h4>تغيير الحالة</h4>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <select id="nstatus" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px">
@@ -301,7 +305,7 @@ async function orderOpen(id) {
           <div class="sp" style="flex:1"></div>
           <button class="btn" id="closeModal">إغلاق</button>
         </div>
-        <div class="field" style="margin-top:10px"><label>ملاحظات داخلية</label><textarea id="onotes">${esc(o.notes || '')}</textarea></div>
+        <div class="field" style="margin-top:10px"><label>ملاحظات داخلية (للفريق — العميل مابيشوفهاش)</label><textarea id="onotes" placeholder="جارٍ التحميل…"></textarea></div>
         <button class="btn sm" id="saveNotes" style="margin-top:8px">حفظ الملاحظات</button>
       </div>`;
     $('#closeModal').onclick = m.close;
@@ -469,14 +473,31 @@ async function orderOpen(id) {
       } catch (e) { toast('فشل: ' + e.message, 'bad'); }
     };
     loadPaid();
-    $('#saveNotes').onclick = async () => {
-      const note = $('#onotes').value.trim() || null;
+    /* الملاحظة الداخلية بتتخزن في جدول order_notes (صف واحد لكل طلب) — مش في orders.notes
+       لأن orders.notes بقى فيها كلمة العميل نفسه. */
+    const myUid = (S.sess && S.sess.user && S.sess.user.id) || null;
+    (async () => {
       try {
-        const nrows = await api('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { notes: note }, prefer: 'return=representation' });
-        const nrow = Array.isArray(nrows) ? nrows[0] : nrows;
-        if (!nrow || nrow.id === undefined) throw Object.assign(new Error('معندكش صلاحية تعديل الطلب'), { status: 403 });
+        const rows = await api('/rest/v1/order_notes?select=note&order_id=eq.' + encodeURIComponent(id));
+        const el = $('#onotes');
+        if (el) el.value = (rows && rows[0] && rows[0].note) || '';
+      } catch (e) { const el = $('#onotes'); if (el) el.value = ''; }
+    })();
+    $('#saveNotes').onclick = async () => {
+      const note = $('#onotes').value.trim();
+      try {
+        const cur = await api('/rest/v1/order_notes?select=order_id&order_id=eq.' + encodeURIComponent(id));
+        let ok = false;
+        if (cur && cur.length) {
+          const rows = await api('/rest/v1/order_notes?order_id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { note: note, updated_by: myUid, updated_at: new Date().toISOString() }, prefer: 'return=representation' });
+          ok = Array.isArray(rows) && rows.length > 0;
+        } else if (note) {
+          const rows = await api('/rest/v1/order_notes', { method: 'POST', body: { order_id: id, note: note, updated_by: myUid, updated_at: new Date().toISOString() }, prefer: 'return=representation' });
+          ok = Array.isArray(rows) && rows.length > 0;
+        } else { ok = true; }
+        if (!ok) throw Object.assign(new Error('معندكش صلاحية تعديل الطلب'), { status: 403 });
         toast('اتحفظت الملاحظات', 'ok');
-        if ((note || '') !== (o.notes || '')) { await audit('order_notes', note ? ('ملاحظات: ' + note) : 'تمسح الملاحظات'); o.notes = note; }
+        await audit('order_note', note ? ('ملاحظة داخلية: ' + note) : 'تمسحت الملاحظة الداخلية');
       } catch (e) { toast(e && e.status === 403 ? 'معندكش صلاحية تعديل الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحفظ')), 'bad'); }
     };
   } catch (e) { showErr(m.body, e); }
