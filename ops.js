@@ -495,7 +495,7 @@ function msgBubble(x) {
   return `<div class="bubble" id="m${x.id != null ? esc(String(x.id)) : ''}" style="margin-bottom:10px;display:flex;${x.sender === 'admin' ? 'justify-content:flex-start' : 'justify-content:flex-end'}">
     <div style="max-width:78%;background:${x.sender === 'admin' ? '#eef2f6' : '#fff4e8'};border:1px solid var(--line);border-radius:10px;padding:8px 11px">
       <div style="font-size:11.5px;color:#6b7280;margin-bottom:3px">${x.sender === 'admin' ? 'فريق شومصر' : 'العميل'} · ${dt(x.created_at)}${x.source ? ' · ' + esc(x.source) : ''}${detected === 'en' ? ' · <span class="pill">EN</span>' : detected === 'ar' ? '' : ''}</div>
-      ${tr ? `<div class="trline">الرسالة مترجمة من ${fromLabel}</div>` : ''}
+      ${tr ? `<div class="trline">الرسالة مترجمة من ${fromLabel}${x.tr_source === 'machine' ? ' · <span class="pill warn" style="font-size:10.5px">ترجمة آلية</span>' : ''}</div>` : ''}
       <div class="btext" dir="auto" style="white-space:pre-wrap">${esc(shown)}</div>
       ${tr ? `<details class="borig"><summary>النص الأصلي (${fromLabel})</summary><div dir="auto">${esc(orig)}</div></details>` : ''}
       ${x.attachment ? `<div style="margin-top:6px"><a href="#" class="attopen" data-att="${esc(String(x.attachment))}" style="color:#2563eb">${esc(x.attachment_name || 'مرفق')} — افتح</a></div>` : ''}
@@ -685,6 +685,22 @@ async function supportOpen(userId, sessionId, whoName) {
     let msgs = [];
     try { msgs = await api('/rest/v1/support_messages?' + f.join('&')); } catch (e) { msgs = []; }
     seen.clear(); lastId = 0; noteIds(msgs);
+    /* تقييم العميل جوه المحادثة نفسها بعد القفل — مش في شاشة التقييمات بس */
+    let ratingCard = '';
+    if (sessionId) {
+      try {
+        const rs = await api('/rest/v1/sm_support_sessions?select=id,closed_at,rating_stars,rated_at,solved,rating_note&id=eq.' + encodeURIComponent(sessionId));
+        const srow = (rs || [])[0];
+        if (srow && srow.rated_at) {
+          const n = Number(srow.rating_stars) || 0;
+          const stars = '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+          ratingCard = `<div style="margin:12px 0 4px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fffdf5">
+            <div style="font-size:12px;color:#6b7280;margin-bottom:3px">تقييم العميل بعد إنهاء المحادثة</div>
+            <div style="font-size:15px;letter-spacing:1px">${stars} <b style="font-size:13px">${n}/5</b>${srow.solved ? ' <span class="pill ok" style="font-size:10.5px">اتحلت</span>' : ''}</div>
+            ${srow.rating_note ? `<div class="muted" style="font-size:12px;margin-top:4px">«${esc(String(srow.rating_note))}»</div>` : ''}</div>`;
+        }
+      } catch (e) { }
+    }
     const lastCust = msgs.slice().reverse().find(x => x.sender !== 'admin');
     custLang = lastCust ? langOf(lastCust.body) : null;
     if (!targetLang) targetLang = custLang || 'ar';
@@ -692,7 +708,7 @@ async function supportOpen(userId, sessionId, whoName) {
     m.body.innerHTML = `${prevHtml()}
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
         <span id="langHint" class="pill" style="display:none"></span><div style="flex:1"></div></div>
-      <div id="msgBox">${msgs.length ? msgs.map(msgBubble).join('') : '<div class="empty">مفيش رسائل</div>'}</div>`;
+      <div id="msgBox">${msgs.length ? msgs.map(msgBubble).join('') : '<div class="empty">مفيش رسائل</div>'}${ratingCard}</div>`;
     bindPrev();
     m.foot.innerHTML = `<div class="field"><textarea id="replyBody" placeholder="اكتب الرد…" style="min-height:64px"></textarea>
         <small id="langWarn" style="color:#b54708"></small></div>
