@@ -5,3 +5,4 @@ supabase/
 .git/
 node_modules/
 .assetsignore
+NOTES.md
