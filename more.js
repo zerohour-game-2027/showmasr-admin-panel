@@ -233,7 +233,8 @@ VIEWS.audit = {
   title: 'سجل العمليات',
   async render(el) {
     el.innerHTML = '<div class="panel"><div class="bar"><b>سجل العمليات</b><div class="sp"></div><button class="btn sm" id="aRe">تحديث</button></div><div id="aBody"><div class="empty">جاري التحميل…</div></div></div>';
-    const box = $('#aBody');
+    const box = el.querySelector('#aBody');
+    if (!box) return;
     async function load() {
       box.innerHTML = '<div class="empty">جاري التحميل…</div>';
       try {
@@ -251,7 +252,8 @@ VIEWS.audit = {
           : `<div class="err-box"><b>مشكلة:</b> ${esc(m)}</div>`;
       }
     }
-    $('#aRe').onclick = load;
+    const aRe = el.querySelector('#aRe');
+    if (aRe) aRe.onclick = load;
     await load();
   }
 };

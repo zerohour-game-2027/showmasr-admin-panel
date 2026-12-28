@@ -509,10 +509,11 @@ VIEWS.support = {
     el.innerHTML = `<div class="panel"><div class="bar"><b>صندوق الدعم</b><span id="rtPill" class="pill">بيتصل…</span><div class="sp"></div>
       <label class="chk"><input type="checkbox" id="sOpenOnly" checked> المفتوح بس</label>
       <button class="btn sm" id="sReload">تحديث</button></div><div id="slist"></div></div>`;
-    const box = $('#slist');
+    const box = el.querySelector('#slist');
+    if (!box) return;
     let threads = [];
     function paintRt(state) {
-      const p = $('#rtPill'); if (!p) return;
+      const p = el.querySelector('#rtPill'); if (!p) return;
       if (state === 'live') { p.className = 'pill ok'; p.textContent = 'مباشر'; }
       else if (state === 'error') { p.className = 'pill bad'; p.textContent = 'الريل تايم واقف — تحديث تلقائي'; }
       else if (state === 'down') { p.className = 'pill warn'; p.textContent = 'بيحاول يتصل…'; }
@@ -579,8 +580,9 @@ VIEWS.support = {
       } catch (e) { showErr(box, e); }
     }
     window.__supportReload = load;
-    $('#sOpenOnly').onchange = load;
-    $('#sReload').onclick = load;
+    const sOpen = el.querySelector('#sOpenOnly'), sRe = el.querySelector('#sReload');
+    if (sOpen) sOpen.onchange = load;
+    if (sRe) sRe.onclick = load;
     load();
   }
 };

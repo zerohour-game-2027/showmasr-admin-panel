@@ -8,7 +8,9 @@ VIEWS.errorsapp = {
       <button class="btn sm" id="eReload">تحديث</button></div>
       <div id="eCounts" class="muted" style="margin:6px 0 10px;font-size:12.5px"></div>
       <div id="eList"></div></div>`;
-    const box = $('#eList'), counts = $('#eCounts');
+    /* كل العناصر متاخدة من el بتاع الشاشة دي — مش من الصفحة كلها، عشان التاب التاني ميكسرش الرسم */
+    const box = el.querySelector('#eList'), counts = el.querySelector('#eCounts');
+    if (!box || !counts) return;
     const KIND = { exception: 'استثناء', promise: 'وعد مرفوض', toast: 'رسالة خطأ', http: 'فشل طلب', test: 'اختبار' };
     let rows = [];
     function dev(r) {
@@ -25,7 +27,8 @@ VIEWS.errorsapp = {
       rows.forEach(r => { byKind[r.kind] = (byKind[r.kind] || 0) + 1; });
       counts.innerHTML = 'الإجمالي: <b>' + rows.length + '</b> · ' +
         Object.keys(byKind).map(k => (KIND[k] || k) + ': <b>' + byKind[k] + '</b>').join(' · ');
-      const sel = $('#eKind');
+      const sel = el.querySelector('#eKind');
+      if (!sel) return;
       const cur = sel.value;
       sel.innerHTML = '<option value="">كل الأنواع</option>' +
         Object.keys(byKind).map(k => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(KIND[k] || k)} (${byKind[k]})</option>`).join('');
@@ -52,15 +55,18 @@ VIEWS.errorsapp = {
       });
     }
     async function load() {
-      const openOnly = el.querySelector('#eOpen').checked;
+      const openEl = el.querySelector('#eOpen');
+      if (!openEl) return;
+      const openOnly = openEl.checked;
       try {
         rows = await api('/rest/v1/client_errors?select=id,created_at,user_id,app_version,screen,product_id,kind,message,detail,ua,fingerprint,fixed,seen,repeat_count&order=created_at.desc&limit=300' + (openOnly ? '&fixed=eq.false' : '')) || [];
       } catch (e) { rows = []; showErr(box, e); return; }
       paint();
     }
-    $('#eReload').onclick = load;
-    $('#eOpen').onchange = load;
-    $('#eKind').onchange = paint;
+    const rl = el.querySelector('#eReload'), op = el.querySelector('#eOpen'), kd = el.querySelector('#eKind');
+    if (rl) rl.onclick = load;
+    if (op) op.onchange = load;
+    if (kd) kd.onchange = paint;
     await load();
   }
 };

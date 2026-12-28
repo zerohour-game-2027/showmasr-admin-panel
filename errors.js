@@ -14,7 +14,10 @@ VIEWS.errors = {
     const list = el.querySelector('#errList');
     const KIND = { js: 'خطأ سكربت', promise: 'وعد فاشل', api: 'طلب فاشل', network: 'اتصال', resource: 'ملف مش بيتحمّل', test: 'اختبار' };
     async function load() {
-      const openOnly = el.querySelector('#errOpen').checked;
+      /* ممكن الطلب يرجع بعد ما الشاشة اتغيّرت (تاب تاني/صفحة تانية) — ساعتها العناصر مش موجودة */
+      const openEl = el.querySelector('#errOpen');
+      if (!openEl) return;
+      const openOnly = openEl.checked;
       list.innerHTML = '<div class="muted">جارٍ التحميل…</div>';
       let rows = [];
       try {
@@ -61,8 +64,9 @@ VIEWS.errors = {
         navigator.clipboard.writeText(t).then(() => toast('اتنسخ'), () => toast('مش قادر أنسخ', 'err'));
       });
     }
-    el.querySelector('#errReload').onclick = load;
-    el.querySelector('#errOpen').onchange = load;
+    const reloadEl = el.querySelector('#errReload'), openEl0 = el.querySelector('#errOpen');
+    if (reloadEl) reloadEl.onclick = load;
+    if (openEl0) openEl0.onchange = load;
     load();
   }
 };
