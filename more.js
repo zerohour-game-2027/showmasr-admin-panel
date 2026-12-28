@@ -3,7 +3,7 @@
 /* ترتيب «الإدارة» مطابق للمرجع القديم (admin/index.html → شاشة more) بالحرف:
    نفس العناصر، نفس الترتيب، نفس ألوان الأيقونات. أي عنصر عندنا ومش في المرجع بيتحط في الآخر. */
 const MORE_ITEMS = [
-  { id: 'errors',    t: 'أخطاء العملاء',        s: 'أعطال التطبيق والموقع',                        perm: 'orders_view',   color: 'pink' },
+  { id: 'errors',    t: 'أخطاء العملاء',        s: 'أعطال التطبيق والموقع',                        perm: 'errors_view',   color: 'pink' },
   { id: 'customers', t: 'العملاء',              s: 'بيانات العملاء، الحظر، الطلبات المعلقة',       perm: 'customers_view', color: 'blue' },
   { id: 'leads',     t: 'طلبات من الموقع',    s: 'طلبات أزرار واتساب قبل ما العميل يكمّل',      perm: 'orders_view',   color: 'warm' },
   { id: 'adreq',     t: 'طلبات الإعلانات',      s: 'بنر · رول أب · طباعة إعلانية · حملة',           perm: 'orders_view',   color: 'warm' },
@@ -22,7 +22,7 @@ const MORE_ITEMS = [
 const WEB_ITEMS = [
   { id: 'sitegate',   t: 'مين يفتح الموقع',      s: 'السماح لعملاء معيّنين وقت الصيانة',            perm: 'customers_view', color: 'navy' },
   { id: 'posts',      t: 'المقالات',             s: 'المدونة — كتابة ونشر وإعادة بناء الموقع',      perm: 'posts_manage',   color: 'warm' },
-  { id: 'reports',    t: 'التقارير',             s: 'أرقام المتجر والطلبات',                        perm: 'orders_view',    color: 'blue' },
+  { id: 'reports',    t: 'التقارير',             s: 'أرقام المتجر والطلبات',                        perm: 'stats_view',     color: 'blue' },
   { id: 'platforms',  t: 'المنصات',              s: 'منصات التواصل الظاهرة',                        perm: 'products_edit',  color: 'grey' },
   { id: 'pwrequests', t: 'استعادة كلمة السر',    s: 'عملاء طلبوا استعادة من الموقع',                perm: 'customers_reset_pw', color: 'gold' },
   { id: 'ads',        t: 'الإعلانات',            s: 'بانرات الموقع والتطبيق',                       perm: 'products_edit',  color: 'pink' },

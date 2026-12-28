@@ -212,7 +212,9 @@ async function api(path, opt) {
     try{ publishCatalog(); }catch(e){}
   }
   if (opt.count) return { rows: j || [], total: Number((r.headers.get('content-range') || '').split('/')[1] || 0) };
-  if ((opt.method === 'PATCH' || opt.method === 'DELETE') && Array.isArray(j) && j.length === 0) {
+  /* PATCH/DELETE: لازم يرجع صف واحد على الأقل. 204 من غير جسم، أو مصفوفة فاضية،
+     معناها إن مفيش صف اتغيّر — مينفعش نقول «اتحفظ» في الحالة دي. */
+  if ((opt.method === 'PATCH' || opt.method === 'DELETE') && (!Array.isArray(j) || j.length === 0)) {
     /* مفيش صف اتغير/اتحذف. السبب الحقيقي مش واحد: يا السجل مش موجود أصلاً، يا RLS منعه.
        بنسأل الداتا: لو السجل مش موجود خلاص يبقى مفيش حاجة تتعمل (نجاح)، ولو لسه موجود يبقى الصلاحية. */
     if (opt.allowEmpty) return j;
@@ -243,7 +245,12 @@ const rpc = (fn, args) => api('/rest/v1/rpc/' + fn, { method: 'POST', body: args
 async function signIn(ident, pw) {
   let email = ident.trim();
   if (email.indexOf('@') < 0) {
-    try { const r = await rpc('resolve_login', { ident: email }); email = (typeof r === 'string' ? r : (r && (r.email || r.resolve_login)) || email); } catch (e) { /* fall through with raw ident */ }
+    /* resolve_login مابترجّعش إيميل غير لما الباسورد يطابق — يعني مفيش تحويل
+       لموبايل/يوزرنيم لإيميل من غير باسورد صح. */
+    const r = await rpc('resolve_login', { ident: email, pw: pw });
+    const mail = (typeof r === 'string' && r.indexOf('@') > 0) ? r : '';
+    if (!mail) throw new Error('الإيميل أو الباسورد غلط');
+    email = mail;
   }
   const r = await fetch(SB + '/auth/v1/token?grant_type=password', {
     method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
@@ -254,11 +261,13 @@ async function signIn(ident, pw) {
   saveSess(j);
   await loadProfile();
 }
-const KNOWN_PERMS = ['products_edit', 'settings_edit', 'orders_view', 'orders_update', 'orders_cancel', 'orders_delete', 'prices_edit', 'customers_view', 'customers_contact', 'customers_edit', 'customers_reset_pw', 'support_reply', 'support_initiate', 'support_ratings_edit', 'staff_manage', 'site_manage', 'site_dev', 'posts_manage'];
+const KNOWN_PERMS = ['products_edit', 'settings_edit', 'orders_view', 'orders_update', 'orders_cancel', 'orders_delete', 'prices_edit', 'customers_view', 'customers_contact', 'customers_edit', 'customers_reset_pw', 'support_reply', 'support_initiate', 'support_ratings_edit', 'staff_manage', 'site_manage', 'site_dev', 'posts_manage', 'errors_view', 'stats_view'];
 async function loadProfile() {
   const uid = S.sess && S.sess.user && S.sess.user.id;
   let rows = [];
-  try { rows = await api('/rest/v1/profiles?select=id,email,name,phone,role,permissions&id=eq.' + encodeURIComponent(uid)); } catch (e) { }
+  S.authFail = false;
+  try { rows = await api('/rest/v1/profiles?select=id,email,name,phone,role,permissions&id=eq.' + encodeURIComponent(uid)); }
+  catch (e) { if (e && (e.status === 401 || e.status === 403)) S.authFail = true; }
   let p = (rows && rows[0]) || {};
   S.profile = p;
   S.role = p.role || null;
@@ -268,7 +277,8 @@ async function loadProfile() {
   if (!S.role && !S.perms.length) {
     let staff = false;
     for (const fn of ['is_staff', 'sm_is_staff']) {
-      try { const r = await rpc(fn, {}); if (r === true || r === 'true') { staff = true; break; } } catch (e) { }
+      try { const r = await rpc(fn, {}); if (r === true || r === 'true') { staff = true; break; } }
+      catch (e) { if (e && (e.status === 401 || e.status === 403)) S.authFail = true; }
     }
     if (staff) {
       const found = [];
@@ -303,7 +313,7 @@ const NAV = [
   { id: 'orders', label: 'الطلبات', svg: ICON.orders, perm: 'orders_view' },
   { id: 'products', label: 'المنتجات', svg: ICON.products, perm: 'products_edit' },
   { id: 'printopts', label: 'أنواع الطباعة', svg: ICON.products, perm: 'products_edit' },
-  { id: 'errors', label: 'أخطاء العملاء', svg: ICON.more, perm: 'customers_view' },
+  { id: 'errors', label: 'أخطاء العملاء', svg: ICON.more, perm: 'errors_view' },
   { id: 'more', label: 'الإدارة', svg: ICON.more, perm: null }
 ];
 function renderNav() {
@@ -395,7 +405,7 @@ function alertBox(msg, title) {
 /* ---------- router ---------- */
 const VIEWS = {};
 /* بوابة صلاحية الشاشات: كل شاشة ليها صلاحية من قايمة التنقل أو من كروت «الإدارة» */
-const VIEW_PERM_EXTRA = { categories: 'products_edit', errorsapp: 'orders_view' };
+const VIEW_PERM_EXTRA = { categories: 'products_edit', errorsapp: 'errors_view' };
 function viewPerm(id) {
   try {
     const n = (typeof NAV !== 'undefined' ? NAV : []).find(x => x.id === id);
@@ -634,8 +644,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const s = loadSess();
   if (s && s.access_token) {
     S.sess = s;
-    try { await loadProfile(); if (isStaff()) { showApp(); return; } } catch (e) { }
+    try { await loadProfile(); } catch (e) { }
+    if (isStaff()) { showApp(); return; }
+    const expired = !!S.authFail;
     clearSess();
+    /* السبب بيبان: جلسة انتهت ≠ حساب مش موظف. الرسالة الفاضية كانت بتسيب الموظف تايه. */
+    showLogin(expired ? 'انتهت الجلسة — سجّل الدخول تاني' : 'الحساب ده مش حساب موظف في شومصر.');
+    return;
   }
   showLogin('');
 });

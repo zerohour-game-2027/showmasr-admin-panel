@@ -16,6 +16,8 @@ const PERMS = {
   support_reply: 'الرد على الدعم',
   support_ratings_edit: 'تعديل وحذف تقييمات الدعم',
   support_initiate: 'بدء محادثة مع العميل',
+  errors_view: 'عرض أخطاء العملاء',
+  stats_view: 'عرض أرقام وتقارير المتجر',
   orders_create: 'إنشاء طلبات جديدة',
   orders_cancel: 'إلغاء الطلبات',
   orders_delete: 'حذف الطلبات',
@@ -25,7 +27,7 @@ const PERMS = {
 };
 const ROLES = {
   owner: { name: 'مالك', desc: 'تحكم كامل في كل حاجة', perms: '*' },
-  manager: { name: 'مدير', desc: 'تشغيل المتجر والمنتجات والعملاء', perms: ['orders_view', 'orders_update', 'products_edit', 'prices_edit', 'customers_view', 'support_reply'] },
+  manager: { name: 'مدير', desc: 'تشغيل المتجر والمنتجات والعملاء', perms: ['orders_view', 'orders_update', 'products_edit', 'prices_edit', 'customers_view', 'support_reply', 'errors_view', 'stats_view'] },
   shipping: { name: 'شحن وتوصيل', desc: 'الطلبات الجاهزة + موبايل وعنوان العميل للتسليم', perms: ['orders_view', 'orders_update', 'customers_contact'] },
   ops: { name: 'تشغيل', desc: 'متابعة الطلبات وتحديث حالتها بس', perms: ['orders_view', 'orders_update'] },
   viewer: { name: 'مشاهدة', desc: 'يشوف الطلبات من غير أي تعديل', perms: ['orders_view'] }
