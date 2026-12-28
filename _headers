@@ -1,0 +1,6 @@
+# 2026-12-28: هيدرز أمان للوحة الإدارة — Cloudflare Pages بيقرا الملف ده مع كل نشر.
+# HSTS على مستوى الـzone (زي الموقع)، ومش مكرر هنا عشان المصدرين مايتخانقوش.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
