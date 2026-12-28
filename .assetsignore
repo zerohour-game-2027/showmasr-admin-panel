@@ -1,0 +1,7 @@
+# الملفات اللي مينفعش تتنشر مع اللوحة على admin.showmasr.com
+sql/
+supabase/
+.wrangler/
+.git/
+node_modules/
+.assetsignore
