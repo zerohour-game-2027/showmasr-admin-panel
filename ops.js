@@ -480,8 +480,8 @@ async function orderOpen(id) {
       try {
         const rows = await api('/rest/v1/order_notes?select=note&order_id=eq.' + encodeURIComponent(id));
         const el = $('#onotes');
-        if (el) el.value = (rows && rows[0] && rows[0].note) || '';
-      } catch (e) { const el = $('#onotes'); if (el) el.value = ''; }
+        if (el) { el.value = (rows && rows[0] && rows[0].note) || ''; el.placeholder = 'اكتب ملاحظة للفريق (العميل مابيشوفهاش)'; }
+      } catch (e) { const el = $('#onotes'); if (el) { el.value = ''; el.placeholder = 'اكتب ملاحظة للفريق (العميل مابيشوفهاش)'; } }
     })();
     $('#saveNotes').onclick = async () => {
       const note = $('#onotes').value.trim();
