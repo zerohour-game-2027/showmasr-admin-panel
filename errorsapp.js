@@ -50,8 +50,12 @@ VIEWS.errorsapp = {
         </div>
       </div>`).join('') : '<div class="muted">مفيش أخطاء مسجلة.</div>';
       box.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => {
-        try { await api('/rest/v1/client_errors?id=eq.' + encodeURIComponent(b.dataset.fix), { method: 'PATCH', body: { fixed: true, seen: true } }); toast('اتعلم كمتصلح'); load(); }
-        catch (e) { toast(e.message || 'مش قادر أحدّث', 'err'); }
+        try {
+          /* نفس القاعدة: التأكيد من الصف اللي رجع، مش من إن الطلب خلص */
+          const r = await api('/rest/v1/client_errors?id=eq.' + encodeURIComponent(b.dataset.fix), { method: 'PATCH', body: { fixed: true, seen: true } });
+          if (!Array.isArray(r) || !r.length || r[0].fixed !== true) throw new Error('الصف ماتحدّثش على السيرفر');
+          toast('اتعلم كمتصلح'); load();
+        } catch (e) { toast(e.message || 'مش قادر أحدّث', 'err'); }
       });
     }
     async function load() {

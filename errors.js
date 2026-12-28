@@ -55,8 +55,12 @@ VIEWS.errors = {
         </div>`;
       }).join('');
       list.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => {
-        try { await api('/rest/v1/site_errors?id=eq.' + encodeURIComponent(b.dataset.fix), { method: 'PATCH', body: { fixed: true, seen: true } }); toast('اتعلم كمتصلح'); load(); }
-        catch (e) { toast(e.message || 'مش قادر أحدّث', 'err'); }
+        try {
+          /* بنتأكد من الصف اللي رجع من السيرفر — «اتصلح» ماتتقالش غير لما القيمة توصل فعلًا */
+          const r = await api('/rest/v1/site_errors?id=eq.' + encodeURIComponent(b.dataset.fix), { method: 'PATCH', body: { fixed: true, seen: true } });
+          if (!Array.isArray(r) || !r.length || r[0].fixed !== true) throw new Error('الصف ماتحدّثش على السيرفر');
+          toast('اتعلم كمتصلح'); load();
+        } catch (e) { toast(e.message || 'مش قادر أحدّث', 'err'); }
       });
       list.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
         const r = items[Number(b.dataset.copy)].last;
