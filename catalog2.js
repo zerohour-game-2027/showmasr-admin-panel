@@ -191,6 +191,107 @@ VIEWS.categories = {
     /* القسم في الفئة اختيار من الأقسام اللي في اللوحة (مش كتابة حرة)، وبيتحدد لوحده على القسم
        اللي فتحت الفئة منه. الموقع بيعرض أي قسم ظاهر عنده فئة فيها منتجات — عشان كده بنحذّر
        لو القسم مخفي أو الفئة من غير منتجات. */
+    /* ---------- إعدادات الفئة اللي بتتنقل للمنتجات الجديدة ----------
+       كل عمود NULL = «مش محدد في الفئة»، والمنتج الجديد مابياخدش قيمة من الفئة.
+       مفيش أي default على الأعمدة دي في الداتابيز، ومفيش أي منتج موجود بيتغيّر. */
+    const INH_FIELDS = ['print_enabled','print_mode','print_required','print_min','print_color_names','print_faces_max','print_option_ids','min_qty','step','unit_kind','pricing_mode','tiers','qty_discounts','design_fee_layout','design_fee_logo','design_extra_price','custom_size_enabled'];
+    function inheritHtml(row) {
+      const g = row || {};
+      const anySet = INH_FIELDS.some(k => g[k] !== null && g[k] !== undefined);
+      const tri = (id, label, v, hint) => `<div class="field"><label>${label}</label>
+        <select id="${id}">
+          <option value=""${v == null ? ' selected' : ''}>غير محدد في الفئة</option>
+          <option value="1"${v === true ? ' selected' : ''}>نعم</option>
+          <option value="0"${v === false ? ' selected' : ''}>لا</option>
+        </select>${hint ? `<small>${hint}</small>` : ''}</div>`;
+      const num = (id, label, v, hint) => `<div class="field"><label>${label}</label><input id="${id}" type="number" step="any" value="${v == null ? '' : esc(String(v))}" placeholder="غير محدد">${hint ? `<small>${hint}</small>` : ''}</div>`;
+      const txt = (id, label, v, hint) => `<div class="field"><label>${label}</label><input id="${id}" dir="ltr" value="${v == null ? '' : esc(String(v))}" placeholder="غير محدد">${hint ? `<small>${hint}</small>` : ''}</div>`;
+      const jsn = (id, label, v, hint) => `<div class="field"><label>${label}</label><input id="${id}" class="mono" dir="ltr" value="${v == null ? '' : esc(typeof jv === 'function' ? jv(v) : JSON.stringify(v))}" placeholder="غير محدد">${hint ? `<small>${hint}</small>` : ''}</div>`;
+      const pm = g.print_mode == null ? '' : String(g.print_mode);
+      const pr = g.pricing_mode == null ? '' : String(g.pricing_mode);
+      const pmodeOpts = [['legacy', 'سعر أساسي + شرائح'], ['simple', 'سعر واحد لكل قطعة'], ['tier', 'شرائح سعرية'], ['material', 'مواد / مقاسات']];
+      if (pr && !pmodeOpts.some(o => o[0] === pr)) pmodeOpts.push([pr, pr + ' — قيمة محفوظة']);
+      return `<details class="adv" style="margin-top:12px"${anySet ? ' open' : ''}>
+        <summary>إعدادات تتنقل للمنتجات الجديدة في الفئة</summary>
+        <div class="muted" style="font-size:12px;margin:6px 0 10px">أي خانة تسيبها «غير محدد» معناها إن المنتج الجديد مش هياخد قيمة من الفئة — مش صفر. اللي تحدده هنا بيتنسخ للمنتجات اللي بتتضاف للفئة دي بعد كده، والمنتجات الموجودة مابتتغيّرش.</div>
+        <div class="grid3">
+          ${tri('g_print_enabled', 'الطباعة متاحة', g.print_enabled, 'لو «لا» الفئة كلها سادة')}
+          <div class="field"><label>نوع الطلب</label><select id="g_print_mode">
+            <option value=""${pm === '' ? ' selected' : ''}>غير محدد في الفئة</option>
+            <option value="plain_and_print"${pm === 'plain_and_print' ? ' selected' : ''}>سادة وطباعة</option>
+            <option value="plain_only"${pm === 'plain_only' ? ' selected' : ''}>سادة بس</option>
+            <option value="print_only"${pm === 'print_only' ? ' selected' : ''}>طباعة بس</option>
+          </select></div>
+          ${tri('g_print_required', 'الطباعة إلزامية', g.print_required)}
+          ${num('g_print_min', 'أقل كمية مطبوع', g.print_min)}
+          ${num('g_print_faces_max', 'أقصى عدد أوجه', g.print_faces_max, '1 أو 2')}
+          ${tri('g_print_color_names', 'أسماء الألوان', g.print_color_names, 'بتظهر وإجبارية؟')}
+        </div>
+        <div class="field" style="margin-top:10px"><label>أنواع الطباعة المتاحة</label>
+          <div id="g_printopts" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+          <small id="g_printopts_hint">لو مختارتش حاجة = غير محدد في الفئة</small></div>
+        <div class="grid3" style="margin-top:10px">
+          ${num('g_min_qty', 'أقل كمية سادة', g.min_qty)}
+          ${num('g_step', 'خطوة الكمية', g.step)}
+          ${txt('g_unit_kind', 'نوع الوحدة (unit_kind)', g.unit_kind)}
+          <div class="field"><label>نظام التسعير</label><select id="g_pricing_mode">
+            <option value=""${pr === '' ? ' selected' : ''}>غير محدد في الفئة</option>
+            ${pmodeOpts.map(o => `<option value="${esc(o[0])}"${pr === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}
+          </select></div>
+          ${num('g_design_fee_layout', 'رسم تصميم لاي أوت', g.design_fee_layout)}
+          ${num('g_design_fee_logo', 'رسم تصميم لوجو', g.design_fee_logo)}
+          ${num('g_design_extra_price', 'تصميم إضافي', g.design_extra_price)}
+          ${tri('g_custom_size_enabled', 'المقاس المخصوص متاح', g.custom_size_enabled)}
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          ${jsn('g_tiers', 'شرائح السعر (tiers — JSON)', g.tiers, 'مصفوفة شرائح: الكمية والسعر')}
+          ${jsn('g_qty_discounts', 'خصومات الكمية (qty_discounts — JSON)', g.qty_discounts, 'مثال: {"100":5,"500":10}')}
+        </div>
+      </details>`;
+    }
+    function inheritBody() {
+      const triVal = (sel) => { const v = $(sel).value; return v === '' ? null : v === '1'; };
+      const numVal = (sel) => { const v = $(sel).value.trim(); return v === '' ? null : Number(v); };
+      const txtVal = (sel) => { const v = $(sel).value.trim(); return v === '' ? null : v; };
+      const jsonVal = (sel, label) => { const v = $(sel).value.trim(); if (!v) return null; try { return JSON.parse(v); } catch (e) { throw new Error(label + ' مش JSON صح'); } };
+      return {
+        print_enabled: triVal('#g_print_enabled'),
+        print_mode: txtVal('#g_print_mode'),
+        print_required: triVal('#g_print_required'),
+        print_min: numVal('#g_print_min'),
+        print_color_names: triVal('#g_print_color_names'),
+        print_faces_max: numVal('#g_print_faces_max'),
+        print_option_ids: (window.__gPick && window.__gPick.length) ? window.__gPick.slice() : null,
+        min_qty: numVal('#g_min_qty'),
+        step: numVal('#g_step'),
+        unit_kind: txtVal('#g_unit_kind'),
+        pricing_mode: txtVal('#g_pricing_mode'),
+        tiers: jsonVal('#g_tiers', 'شرائح السعر'),
+        qty_discounts: jsonVal('#g_qty_discounts', 'خصومات الكمية'),
+        design_fee_layout: numVal('#g_design_fee_layout'),
+        design_fee_logo: numVal('#g_design_fee_logo'),
+        design_extra_price: numVal('#g_design_extra_price'),
+        custom_size_enabled: triVal('#g_custom_size_enabled')
+      };
+    }
+    /* اختيار أنواع الطباعة للفئة — نفس أزرار محرر المنتج */
+    async function inheritPick(row) {
+      const box = $('#g_printopts'); if (!box) return;
+      window.__gPick = Array.isArray(row && row.print_option_ids) ? row.print_option_ids.slice() : [];
+      let opts = [];
+      try { opts = await api('/rest/v1/print_options?select=id,name,note,active&active=eq.true&order=sort.asc') || []; } catch (e) { opts = []; }
+      if (!opts.length) { box.innerHTML = '<span class="muted">مفيش أنواع طباعة في القايمة — ضيفها من «الإدارة ← أنواع الطباعة».</span>'; return; }
+      const paint = () => {
+        box.innerHTML = opts.map(o => `<button type="button" class="btn sm${window.__gPick.includes(o.id) ? ' primary' : ''}" data-gpo="${esc(o.id)}" title="${esc(o.note || '')}">${esc(o.name)}</button>`).join('');
+        box.querySelectorAll('[data-gpo]').forEach(b => b.onclick = () => {
+          const id = b.getAttribute('data-gpo');
+          const i = window.__gPick.indexOf(id);
+          if (i >= 0) window.__gPick.splice(i, 1); else window.__gPick.push(id);
+          paint();
+        });
+      };
+      paint();
+    }
     async function grpEdit(row, cats, presetCat) {
       const catsAll = (cats || []).slice().sort((a, b) => (a.sort == null ? 0 : a.sort) - (b.sort == null ? 0 : b.sort));
       let pAll = 0, pOn = 0;
@@ -220,12 +321,16 @@ VIEWS.categories = {
         <div class="field"><label>القسم</label><select id="g_cat">${catSel}</select></div>
         <div class="field"><label>الترتيب</label><input id="g_sort" type="number" value="${row && row.sort != null ? row.sort : 0}"></div>
         ${imgFieldHtml({ input: 'g_img', btn: 'g_imgbtn', file: 'g_imgfile', prev: 'g_imgprev', err: 'g_imgerr' }, row && row.image_url)}
-      </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="g_act" ${!row || row.active ? 'checked' : ''}> مفعّل</label>`;
+      </div><label class="chk" style="margin-top:12px"><input type="checkbox" id="g_act" ${!row || row.active ? 'checked' : ''}> مفعّل</label>
+      ${inheritHtml(row)}`;
       imgPicker({ input: 'g_img', btn: 'g_imgbtn', file: 'g_imgfile', prev: 'g_imgprev', err: 'g_imgerr', folder: 'org/product_groups', seed: () => (row && row.id) || $('#g_id').value || $('#g_name').value || 'new' });
+      inheritPick(row);
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'حفظ';
       b.onclick = async () => {
         try {
           const body = { name: $('#g_name').value.trim(), description: $('#g_desc').value.trim() || null, cat: $('#g_cat').value, sort: Number($('#g_sort').value) || 0, active: $('#g_act').checked, image_url: $('#g_img').value.trim() || null };
+          /* إعدادات الفئة اللي بتتنقل للمنتجات الجديدة — بتتحفظ زي ما هي، والفاضي بيتحفظ NULL */
+          Object.assign(body, inheritBody());
           if (!body.name) throw new Error('الاسم مطلوب');
           if (!body.cat) throw new Error('اختار القسم الأول');
           if (row) await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
