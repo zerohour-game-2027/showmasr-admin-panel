@@ -486,16 +486,14 @@ async function orderOpen(id) {
     $('#saveNotes').onclick = async () => {
       const note = $('#onotes').value.trim();
       try {
-        const cur = await api('/rest/v1/order_notes?select=order_id&order_id=eq.' + encodeURIComponent(id));
-        let ok = false;
-        if (cur && cur.length) {
-          const rows = await api('/rest/v1/order_notes?order_id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { note: note, updated_by: myUid, updated_at: new Date().toISOString() }, prefer: 'return=representation' });
-          ok = Array.isArray(rows) && rows.length > 0;
-        } else if (note) {
-          const rows = await api('/rest/v1/order_notes', { method: 'POST', body: { order_id: id, note: note, updated_by: myUid, updated_at: new Date().toISOString() }, prefer: 'return=representation' });
-          ok = Array.isArray(rows) && rows.length > 0;
-        } else { ok = true; }
-        if (!ok) throw Object.assign(new Error('معندكش صلاحية تعديل الطلب'), { status: 403 });
+        /* upsert على order_id — نفس طريقة تطبيق الإدارة بالحرف (on_conflict=order_id +
+           merge-duplicates) عشان ما يبقاش للطلب أكتر من صف في order_notes. */
+        const rows = await api('/rest/v1/order_notes?on_conflict=order_id', {
+          method: 'POST',
+          body: { order_id: id, note: note, updated_by: myUid, updated_at: new Date().toISOString() },
+          prefer: 'resolution=merge-duplicates,return=representation'
+        });
+        if (!Array.isArray(rows) || !rows.length) throw Object.assign(new Error('معندكش صلاحية تعديل الطلب'), { status: 403 });
         toast('اتحفظت الملاحظات', 'ok');
         await audit('order_note', note ? ('ملاحظة داخلية: ' + note) : 'تمسحت الملاحظة الداخلية');
       } catch (e) { toast(e && e.status === 403 ? 'معندكش صلاحية تعديل الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحفظ')), 'bad'); }
