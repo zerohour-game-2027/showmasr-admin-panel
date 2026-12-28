@@ -450,6 +450,9 @@ async function productEditor(id, presetCat, presetParent) {
       <div class="field"><label>أقل كمية سادة</label><input id="f_minqty" type="number" step="any" value="${p.min_qty == null ? 1 : p.min_qty}"><small>أقل كمية للطلب السادة</small></div>
       <div class="field"><label>أقل كمية مطبوع</label><input id="f_printmin" type="number" step="any" value="${p.print_min == null ? '' : p.print_min}"><small>أقل كمية للطلب المطبوع</small></div>
     </div>
+    <div class="grid2">
+      <div class="field"><label>أقصى حد للطلب</label><input id="f_maxqty" type="number" step="any" min="1" value="${p.max_qty == null ? '' : p.max_qty}"><small>اتركه فاضي = مفيش حد أقصى. لو اتحدد، العميل ميقدرش يطلب كمية أكبر منه — لا بالكتابة ولا بالزيادة.</small></div>
+    </div>
     <div class="muted" id="f_pmhint" style="font-size:12px;margin-top:8px"></div>
     <div class="grid3" style="margin-top:10px">
       <div class="field" style="grid-column:span 3"><label>أنواع الطباعة المتاحة للعميل</label>
@@ -810,6 +813,7 @@ async function productEditor(id, presetCat, presetParent) {
         active: $('#f_active').checked,
         hot: $('#f_hot').checked,
         min_qty: numOrNull($('#f_minqty').value),
+        max_qty: numOrNull($('#f_maxqty').value),
         step: numOrNull($('#f_step').value),
         qty_unit: $('#f_qtyunit').value.trim() || null,
         base: numOrNull($('#f_base').value),
