@@ -495,7 +495,7 @@ async function orderOpen(id) {
         });
         if (!Array.isArray(rows) || !rows.length) throw Object.assign(new Error('معندكش صلاحية تعديل الطلب'), { status: 403 });
         toast('اتحفظت الملاحظات', 'ok');
-        await audit('order_note', note ? ('ملاحظة داخلية: ' + note) : 'تمسحت الملاحظة الداخلية');
+        await audit('order_notes', note ? ('ملاحظة داخلية: ' + note) : 'تمسحت الملاحظة الداخلية');
       } catch (e) { toast(e && e.status === 403 ? 'معندكش صلاحية تعديل الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحفظ')), 'bad'); }
     };
   } catch (e) { showErr(m.body, e); }
