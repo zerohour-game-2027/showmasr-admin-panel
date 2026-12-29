@@ -343,7 +343,8 @@ const NAV = [
   { id: 'orders', label: 'الطلبات', svg: ICON.orders, perm: 'orders_view' },
   { id: 'products', label: 'المنتجات', svg: ICON.products, perm: 'products_edit', permAlt: ['prices_edit'] },
   { id: 'printopts', label: 'أنواع الطباعة', svg: ICON.products, perm: 'products_edit' },
-  { id: 'errors', label: 'أخطاء العملاء', svg: ICON.more, perm: 'errors_view' },
+  /* 2026-12-29: «أخطاء العملاء» مكانت في القائمة الرئيسية وكمان أول عنصر في «الإدارة» —
+     شيلناها من الرئيسية عشان تطابق شاشة more في تطبيق الإدارة */
   { id: 'more', label: 'الإدارة', svg: ICON.more, perm: null }
 ];
 function renderNav() {
@@ -435,7 +436,7 @@ function alertBox(msg, title) {
 /* ---------- router ---------- */
 const VIEWS = {};
 /* بوابة صلاحية الشاشات: كل شاشة ليها صلاحية من قايمة التنقل أو من كروت «الإدارة» */
-const VIEW_PERM_EXTRA = { categories: 'products_edit', errorsapp: 'errors_view' };
+const VIEW_PERM_EXTRA = { categories: 'products_edit', errorsapp: 'errors_view', errorsSite: 'errors_view' };
 function viewPerm(id) {
   try {
     const n = (typeof NAV !== 'undefined' ? NAV : []).find(x => x.id === id);
@@ -486,7 +487,9 @@ function route() {
   Promise.resolve(view.render(fresh)).catch(e => showErr(fresh, e));
 }
 function showErr(el, e) {
-  el.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e && e.message ? e.message : e)}
+  /* 2026-12-29: مفيش نص تقني للموظف — التفاصيل بتتسجل في سجل الأخطاء وبتتعرض عربي بس */
+  const _m = (typeof errText === 'function') ? errText(e) : 'حصلت مشكلة — جرّب تاني';
+  el.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(_m)}
 ${e && e.status === 403 ? '\n(الصلاحية ناقصة لهذا الحساب)' : ''}
 ${e && e.status === 401 ? '\n(الجلسة محتاجة تسجيل دخول تاني)' : ''}</div>`;
 }
