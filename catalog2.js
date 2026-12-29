@@ -194,13 +194,13 @@ VIEWS.categories = {
     /* ---------- إعدادات الفئة اللي بتتنقل للمنتجات الجديدة ----------
        كل عمود NULL = «مش محدد في الفئة»، والمنتج الجديد مابياخدش قيمة من الفئة.
        مفيش أي default على الأعمدة دي في الداتابيز، ومفيش أي منتج موجود بيتغيّر. */
-    /* حقول السعر في إعدادات الفئة (بتتنقل للمنتجات الجديدة) محتاجة «تعديل الأسعار» */
-    const PXV = (typeof can === 'function') ? can('prices_edit') : false;
-    const ROV = PXV ? '' : ' readonly style="background:#f6f7f9"';
-    const DISV = PXV ? '' : ' disabled';
     const INH_FIELDS = ['print_enabled','print_mode','print_required','print_min','print_color_names','print_faces_max','print_option_ids','min_qty','step','unit_kind','pricing_mode','tiers','qty_discounts','design_fee_layout','design_fee_logo','design_extra_price','custom_size_enabled'];
     function inheritHtml(row) {
       const g = row || {};
+      /* صلاحية الأسعار بتتقرا وقت الرسم مش وقت تحميل الملف — الصلاحيات بتتحمّل بعد تسجيل الدخول */
+      const PXV = (typeof can === 'function') ? can('prices_edit') : false;
+      const ROV = PXV ? '' : ' readonly style="background:#f6f7f9"';
+      const DISV = PXV ? '' : ' disabled';
       const anySet = INH_FIELDS.some(k => g[k] !== null && g[k] !== undefined);
       const tri = (id, label, v, hint) => `<div class="field"><label>${label}</label>
         <select id="${id}">
@@ -254,6 +254,7 @@ VIEWS.categories = {
       </details>`;
     }
     function inheritBody() {
+      const PXV = (typeof can === 'function') ? can('prices_edit') : false;
       const triVal = (sel) => { const v = $(sel).value; return v === '' ? null : v === '1'; };
       const numVal = (sel) => { const v = $(sel).value.trim(); return v === '' ? null : Number(v); };
       const txtVal = (sel) => { const v = $(sel).value.trim(); return v === '' ? null : v; };
