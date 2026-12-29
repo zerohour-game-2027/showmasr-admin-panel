@@ -55,7 +55,7 @@ VIEWS.errorsapp = {
           const r = await api('/rest/v1/client_errors?id=eq.' + encodeURIComponent(b.dataset.fix), { method: 'PATCH', body: { fixed: true, seen: true } });
           if (!Array.isArray(r) || !r.length || r[0].fixed !== true) throw new Error('الصف ماتحدّثش على السيرفر');
           toast('اتعلم كمتصلح'); load();
-        } catch (e) { toast(e.message || 'مش قادر أحدّث', 'err'); }
+        } catch (e) { toast(errText(e) || 'مش قادر أحدّث', 'err'); }
       });
     }
     async function load() {

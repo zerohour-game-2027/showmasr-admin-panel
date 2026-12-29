@@ -81,7 +81,7 @@ VIEWS.custom = {
             await rpc('sm_custom_request_delete', { p_id: String(id) });
             toast('اتحذف الطلب' + fileNote, fileNote ? 'bad' : 'ok');
             load();
-          } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+          } catch (e) { toast('الحذف فشل: ' + (e && errText(e) ? errText(e) : e), 'bad'); }
         });
       });
       list.querySelectorAll('[data-file]').forEach(b => b.onclick = async () => {
@@ -104,7 +104,7 @@ VIEWS.custom = {
           if (!Array.isArray(r) || !r.length) throw new Error('مفيش صف اتغير — يمكن مفيش صلاحية');
           b.textContent = 'اتحفظ ✓';
           setTimeout(() => { b.textContent = 'حفظ'; b.disabled = false; }, 1800);
-        } catch (e) { b.disabled = false; b.textContent = 'حفظ'; toast('مش قادر أحفظ: ' + (e.message || e), 'bad'); }
+        } catch (e) { b.disabled = false; b.textContent = 'حفظ'; toast('مش قادر أحفظ: ' + errText(e), 'bad'); }
       });
     }
     el.querySelector('#cuReload').onclick = load;

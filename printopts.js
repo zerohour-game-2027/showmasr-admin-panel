@@ -30,13 +30,13 @@ VIEWS.printopts = {
       const body = { name: g('.po-name').value.trim(), note: g('.po-note').value.trim() || null, sort: Number(g('.po-sort').value || 0), active: g('.po-active').checked };
       if (!body.name) { toast('اكتب الاسم', 'bad'); return; }
       try { await api('/rest/v1/print_options?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body }); toast('اتحفظ', 'ok'); siteBuildFlag('print_option', id, Object.keys(body || {})); await load(); }
-      catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      catch (e) { toast('فشل: ' + errText(e), 'bad'); }
     }
     function del(id) {
       /* confirm() بتاع المتصفح بيرجع false جوه WebView — بنستخدم مودال اللوحة */
       confirmBox('حذف النوع ده؟ المنتجات اللي مربوطة بيه هتفضل من غير وصف طباعة.', async () => {
         try { await api('/rest/v1/print_options?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); toast('اتحذف', 'ok'); await load(); }
-        catch (e) { toast('فشل: ' + e.message, 'bad'); }
+        catch (e) { toast('فشل: ' + errText(e), 'bad'); }
       }, 'حذف');
     }
     /* كان prompt() المتصفح — جوه WebView تطبيق الإدارة بيرجع فاضي والزرار يبقى مش بيعمل حاجة */

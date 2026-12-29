@@ -320,7 +320,7 @@ async function orderOpen(id) {
           toast('اتحذف الطلب', 'ok');
           try { m.close(); } catch (e) {}
           if (typeof window.__ordersReload === 'function') window.__ordersReload(); else location.reload();
-        } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+        } catch (e) { toast('الحذف فشل: ' + (e && errText(e) ? errText(e) : e), 'bad'); }
       });
       const host = m.body.querySelector('.field');
       if (host) host.parentNode.insertBefore(delBtn, host); else m.body.appendChild(delBtn);
@@ -407,7 +407,7 @@ async function orderOpen(id) {
         await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { qty }, prefer: 'return=representation' });
         await refreshOrderTotals(); await audit('order_item_qty', itId + ' → ' + qty);
         toast('اتعدلت الكمية', 'ok'); await reopen();
-      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
     });
     m.body.querySelectorAll('[data-qd]').forEach(b => b.onclick = () => {
       const itId = b.getAttribute('data-qd');
@@ -416,7 +416,7 @@ async function orderOpen(id) {
           await api('/rest/v1/order_items?id=eq.' + encodeURIComponent(itId), { method: 'PATCH', body: { cancelled_at: new Date().toISOString() }, prefer: 'return=representation' });
           await refreshOrderTotals(); await audit('order_item_del', itId);
           toast('اتلغى البند', 'ok'); await reopen();
-        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+        } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
       }, 'إلغاء البند');
     });
     (async () => {
@@ -434,7 +434,7 @@ async function orderOpen(id) {
         await api('/rest/v1/order_items', { method: 'POST', body: { order_id: id, product_id: pid, qty }, prefer: 'return=representation' });
         await refreshOrderTotals(); await audit('order_item_add', pid + ' × ' + qty);
         toast('اتضاف البند', 'ok'); await reopen();
-      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
     };
     async function loadPaid() {
       try {
@@ -459,7 +459,7 @@ async function orderOpen(id) {
         toast('اتحفظت الفاتورة', 'ok'); await reopen();
         await audit('order_invoice', 'شحن: ' + (p_method || '—') + ' · ' + (p_shipping == null ? '—' : money(p_shipping)) + ' · طباعة ' + (p_print == null ? '—' : money(p_print)) + ' · تصميم ' + (p_design == null ? '—' : money(p_design)));
         await loadPaid();
-      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
     };
     $('#depAdd').onclick = async () => {
       const amt = Number($('#depAmt').value);
@@ -470,7 +470,7 @@ async function orderOpen(id) {
         toast('اتسجلت الدفعة', 'ok'); await reopen();
         await audit('order_payment', money(amt) + ' · ' + $('#depMethod').value);
         await loadPaid();
-      } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
     };
     loadPaid();
     /* الملاحظة الداخلية بتتخزن في جدول order_notes (صف واحد لكل طلب) — مش في orders.notes
@@ -496,7 +496,7 @@ async function orderOpen(id) {
         if (!Array.isArray(rows) || !rows.length) throw Object.assign(new Error('معندكش صلاحية تعديل الطلب'), { status: 403 });
         toast('اتحفظت الملاحظات', 'ok');
         await audit('order_notes', note ? ('ملاحظة داخلية: ' + note) : 'تمسحت الملاحظة الداخلية');
-      } catch (e) { toast(e && e.status === 403 ? 'معندكش صلاحية تعديل الطلب' : ('فشل: ' + (e && e.message ? e.message : 'مش قادر أحفظ')), 'bad'); }
+      } catch (e) { toast(e && e.status === 403 ? 'معندكش صلاحية تعديل الطلب' : ('فشل: ' + (e && errText(e) ? errText(e) : 'مش قادر أحفظ')), 'bad'); }
     };
   } catch (e) { showErr(m.body, e); }
 }
@@ -761,7 +761,7 @@ async function supportOpen(userId, sessionId, whoName) {
         if (rec && rec.id != null) { window.__threadLive(rec); } else { await draw(); }
         toast('اتبعت', 'ok');
         if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload();
-      } catch (e) { toast('الإرسال فشل: ' + e.message, 'bad'); }
+      } catch (e) { toast('الإرسال فشل: ' + errText(e), 'bad'); }
     };
     /* سويتش «اسمح برفع الصور» لكل محادثة */
     (async function(){
@@ -786,7 +786,7 @@ async function supportOpen(userId, sessionId, whoName) {
              ويتسجل مين فتح الإذن في admin_audit */
           await rpc('admin_set_session_attach',{p_session:sessionId,p_on:want});
           cur=want; await paint(); if (typeof window.__paintAttach === 'function') window.__paintAttach(); toast(want?'العميل هيشوف زرار الرفع في المحادثة دي':'اتقفل رفع الصور في المحادثة دي','ok');
-        }catch(e){ await paint(); toast('مش قادر أغيّر الإذن: '+(e.message||e),'bad'); }
+        }catch(e){ await paint(); toast('مش قادر أغيّر الإذن: '+errText(e),'bad'); }
         btn.disabled=false;
       };
       paint();
@@ -825,7 +825,7 @@ async function supportOpen(userId, sessionId, whoName) {
           var rec = Array.isArray(made) ? made[0] : made;
           if (rec && rec.id != null && typeof window.__threadLive === 'function') window.__threadLive(rec);
           toast('اترفع واتبعت', 'ok');
-        } catch (e) { toast('الرفع فشل: ' + (e.message || e), 'bad'); }
+        } catch (e) { toast('الرفع فشل: ' + errText(e), 'bad'); }
         finally { ab.disabled = false; ai.value = ''; }
       };
     })();
@@ -841,11 +841,11 @@ async function supportOpen(userId, sessionId, whoName) {
         var tok=(r&&(r.signedURL||r.signedUrl))||'';
         var u=tok? (SB+'/storage/v1/object/sign/support-files/'+path.split('/').map(encodeURIComponent).join('/')+'?token='+encodeURIComponent(tok.split('token=')[1]||tok)) : '';
         if(u) window.open(u,'_blank','noopener'); else toast('مش قادر أفتح المرفق','bad');
-      }catch(e){ toast('فشل فتح المرفق: '+e.message,'bad'); }
+      }catch(e){ toast('فشل فتح المرفق: '+errText(e),'bad'); }
     });
     m.el.querySelector('#sClose').onclick = () => confirmBox('إنهاء المحادثة؟ العميل هيشوف «تم إنهاء المحادثة» ويقيّم.', async () => {
       try { await rpc('sm_support_close', { p_user: userId }); toast('اتقفلت', 'ok'); window.__threadLive = null; m.close(); refreshSupportBadge(); if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload(); }
-      catch (e) { toast('فشل: ' + e.message, 'bad'); }
+      catch (e) { toast('فشل: ' + errText(e), 'bad'); }
     }, 'إنهاء');
     try { await rpc('support_mark_read', { p_user: userId }); refreshSupportBadge(); } catch (e) { }
   }

@@ -209,7 +209,7 @@ VIEWS.customers = {
             toast('اتحذف الحساب', 'ok');
             try { if (typeof m.close === 'function') m.close(); } catch (e) {}
             load();
-          } catch (e) { toast('الحذف فشل: ' + (e.message || e), 'bad'); }
+          } catch (e) { toast('الحذف فشل: ' + errText(e), 'bad'); }
         });
         const h4b = m.body.querySelector('h4');
         if (h4b) m.body.insertBefore(db, h4b); else m.body.appendChild(db);
@@ -251,7 +251,7 @@ VIEWS.customers = {
           await rpc('admin_decide_phone_request', { p_id: rid, p_approve: approve });
           toast(approve ? 'اتغيّر رقم العميل' : 'اترفض الطلب', 'ok');
           await paint(); await load();
-        } catch (e) { toast('فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+        } catch (e) { toast('فشل: ' + (e && errText(e) ? errText(e) : e), 'bad'); }
       };
       await paint();
     };
@@ -331,7 +331,7 @@ VIEWS.staff = {
           try {
             await api('/rest/v1/profiles?id=eq.' + encodeURIComponent(u.id), { method: 'PATCH', body: { role: 'customer', permissions: [] }, prefer: 'return=minimal' });
             toast('اتلغى الموظف'); load();
-          } catch (e) { toast('مقدرتش أنفذ: ' + (e.message || e), 'bad'); }
+          } catch (e) { toast('مقدرتش أنفذ: ' + errText(e), 'bad'); }
         }, 'إلغاء الموظف');
       });
     }
@@ -342,7 +342,7 @@ VIEWS.staff = {
         : '<div class="empty">مفيش أكواد مستنية</div>';
       $('#sInvites').querySelectorAll('[data-delinv]').forEach(b => b.onclick = async () => {
         try { await api('/rest/v1/staff_invites?id=eq.' + encodeURIComponent(b.dataset.delinv), { method: 'DELETE', prefer: 'return=minimal' }); toast('اتمسح الكود'); load(); }
-        catch (e) { toast('مقدرتش أمسح: ' + (e.message || e), 'bad'); }
+        catch (e) { toast('مقدرتش أمسح: ' + errText(e), 'bad'); }
       });
     }
     $('#sReload').onclick = load;
@@ -371,7 +371,7 @@ function permModal(user, after) {
     try {
       await api('/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id), { method: 'PATCH', body: { permissions: picked }, prefer: 'return=minimal' });
       toast('اتحفظت الصلاحيات (' + picked.length + ')'); m.close(); after && after();
-    } catch (e) { toast('مقدرتش أحفظ: ' + (e.message || e), 'bad'); save.disabled = false; }
+    } catch (e) { toast('مقدرتش أحفظ: ' + errText(e), 'bad'); save.disabled = false; }
   };
   const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = 'إلغاء'; cancel.onclick = m.close;
   m.foot.prepend(save); m.foot.prepend(cancel);
@@ -407,7 +407,7 @@ function newStaffModal(after) {
       m.foot.prepend(done);
       m.body.querySelector('#invCopy').onclick = () => { navigator.clipboard.writeText(String(code)).then(() => toast('اتنسخ الكود'), () => toast('مقدرتش أنسخ')); };
       toast('اتعمل كود التفعيل');
-    } catch (e) { toast('مقدرتش أنشئ الكود: ' + (e.message || e), 'bad'); go.disabled = false; }
+    } catch (e) { toast('مقدرتش أنشئ الكود: ' + errText(e), 'bad'); go.disabled = false; }
   };
   const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = 'إلغاء'; cancel.onclick = m.close;
   m.foot.prepend(go); m.foot.prepend(cancel);
@@ -448,7 +448,7 @@ function claimModal() {
       if (!isStaff()) { clearSess(); showLogin('الحساب اتفعّل بس مش موظف — كلم الإدارة.'); return; }
       showApp();
     } catch (e) {
-      toast(e.message || 'مقدرتش أفعّل الكود', 'bad');
+      toast(errText(e) || 'مقدرتش أفعّل الكود', 'bad');
       clearSess(); go.disabled = false;
     }
   };

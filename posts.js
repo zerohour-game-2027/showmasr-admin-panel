@@ -82,7 +82,7 @@ VIEWS.posts = {
             const rb = await triggerSiteRebuild();
             toast(rb.msg, rb.ok ? 'ok' : 'bad');
             load();
-          } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+          } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
         });
         box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
           const row = ROWS.find(r => r.id === b.getAttribute('data-del'));
@@ -93,7 +93,7 @@ VIEWS.posts = {
               const rb = await triggerSiteRebuild();
               toast(rb.msg, rb.ok ? 'ok' : 'bad');
               load();
-            } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+            } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
           }, 'حذف');
         });
       } catch (e) {
@@ -148,7 +148,7 @@ VIEWS.posts = {
           m.body.querySelector('#poImg').value = url;
           m.body.querySelector('#poImgPrev').innerHTML = `<img src="${esc(url)}" style="max-width:220px;border-radius:10px">`;
           toast('الصورة اترفعت', 'ok');
-        } catch (e) { toast(String(e.message || e), 'bad'); }
+        } catch (e) { toast(StringerrText(e), 'bad'); }
       };
       save.onclick = async () => {
         const title = m.body.querySelector('#poTitle').value.trim();
@@ -172,7 +172,7 @@ VIEWS.posts = {
           const rb = await triggerSiteRebuild();
           toast(rb.msg, rb.ok ? 'ok' : 'bad');
           load();
-        } catch (e) { toast('الحفظ فشل: ' + (e.message || e), 'bad'); }
+        } catch (e) { toast('الحفظ فشل: ' + errText(e), 'bad'); }
         finally { save.disabled = false; }
       };
     }

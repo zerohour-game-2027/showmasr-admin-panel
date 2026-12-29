@@ -144,6 +144,17 @@ function logErr(msg, status, path) {
       body: JSON.stringify(body) }).catch(function () {});
   } catch (e) {}
 }
+/* 2026-12-29 (طلب المالك ٧ ديسمبر): رسالة واحدة لأي فشل شبكة في اللوحة */
+const NET_ERR_TEXT = 'يوجد خطأ في الشبكة 😔 — تحقق من شبكة الإنترنت وحاول تاني';
+/* نص خطأ للعرض: عربي بس. أي تفاصيل تقنية بتتسجل في سجل الأخطاء ومبتتلزقش في الرسالة. */
+function errText(e) {
+  const m = String((e && e.message) || e || '');
+  try { if (m && !/[\u0600-\u06FF]/.test(m)) logErr(m, (e && e.status) || 0, ''); } catch (_e) {}
+  if (!m) return 'حصلت مشكلة — جرّب تاني';
+  if (/[\u0600-\u06FF]/.test(m)) return m;               /* الرسالة عربية أصلاً */
+  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(m)) return NET_ERR_TEXT;
+  return 'حصلت مشكلة — جرّب تاني، ولو كررت كلّمنا';
+}
 function arErr(msg, status, path) {
   const m = String(msg == null ? '' : msg);
   if (/invalid login credentials/i.test(m)) return 'الإيميل أو الباسورد غلط';
@@ -159,7 +170,7 @@ function arErr(msg, status, path) {
   if (/user not found/i.test(m)) return 'الحساب مش موجود';
   if (/row-level security|permission denied|42501/i.test(m) || status === 403) return 'مش عندك صلاحية تعمل ده';
   if (/jwt|token is expired|invalid claim/i.test(m) || status === 401) return 'الجلسة انتهت — سجّل الدخول تاني';
-  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'مفيش اتصال بالإنترنت — جرّب تاني';
+  if (/failed to fetch|networkerror|load failed|err_network|fetch failed/i.test(m)) return NET_ERR_TEXT;
   if (/database error querying schema/i.test(m)) return 'حصلت مشكلة في السيرفر — جرّب تاني بعد لحظة، ولو كررت كلّمنا';
   if (/signups? (are )?(disabled|not allowed)|email signups are disabled/i.test(m)) return 'التسجيل مقفول دلوقتي — كلّمنا';
   if (/duplicate key|already exists|23505/i.test(m)) return 'السجل ده موجود بالفعل';
@@ -215,8 +226,10 @@ async function api(path, opt) {
     h.Prefer = String(h.Prefer || '').split(',').map(t => t.trim()).filter(t => t && !/^return=/.test(t)).concat('return=representation').join(',');
   }
   if (opt.headers) Object.assign(h, opt.headers);
-  const r = await fetch(SB + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
-  const txt = await r.text();
+  let r;
+  try { r = await fetch(SB + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined }); }
+  catch (e) { try { logErr(String((e && e.message) || e), 0, path); } catch (_e) {} throw new Error(NET_ERR_TEXT); }
+  let txt; try { txt = await r.text(); } catch (e) { throw new Error(NET_ERR_TEXT); }
   let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = txt; }
   if (!r.ok) {
     const msg = (j && (j.message || j.msg || j.error_description || j.hint || j.error)) || ('HTTP ' + r.status);

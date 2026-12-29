@@ -48,7 +48,7 @@ VIEWS.legal = {
           if (!Array.isArray(r) || !r.length) throw new Error('مفيش صف اتغير — الحفظ للمالك بس، أو السجل مش موجود');
           b.textContent = 'اتحفظ ✓';
           setTimeout(() => { b.textContent = 'حفظ'; b.disabled = false; }, 1800);
-        } catch (e) { b.disabled = false; b.textContent = 'حفظ'; toast('مش قادر أحفظ: ' + (e.message || e), 'bad'); }
+        } catch (e) { b.disabled = false; b.textContent = 'حفظ'; toast('مش قادر أحفظ: ' + errText(e), 'bad'); }
       });
     }
     el.querySelector('#lgReload').onclick = load;

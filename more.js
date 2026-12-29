@@ -125,7 +125,7 @@ VIEWS.ratings = {
         box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editRating(ROWS.find(r => r.id === b.getAttribute('data-edit'))));
         box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmBox('تحذف التقييم ده؟ الخطوة بتتحفظ في سجل العمليات.', async () => {
           try { await rpc('sm_support_rating_delete', { p_session: b.getAttribute('data-del') }); toast('اتحذف', 'ok'); load(); }
-          catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+          catch (e) { toast('فشل: ' + errText(e), 'bad'); }
         }, 'حذف التقييم'));
       } catch (e) { box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
     }
@@ -151,7 +151,7 @@ VIEWS.ratings = {
         try {
           await rpc('sm_support_rating_update', { p_session: r.id, p_stars: stars, p_solved: !!solved, p_note: m.body.querySelector('#rNote').value || '' });
           m.close(); toast('اتحفظ التعديل', 'ok'); load();
-        } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+        } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
       };
       m.foot.prepend(save);
     }
@@ -189,7 +189,7 @@ VIEWS.prevs = {
             try {
               ROWS = await rpc('sm_admin_review_set', { p_id: Number(id), p_action: act }) || [];
               toast(act === 'delete' ? 'اتحذف' : act === 'hide' ? 'اتخفى' : 'ظهر', 'ok'); load();
-            } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+            } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
           };
           if (act === 'delete') confirmBox('تحذف التقييم ده نهائي؟', go, 'حذف'); else go();
         });
@@ -213,7 +213,7 @@ VIEWS.prevs = {
         try {
           ROWS = await rpc('sm_admin_review_add', { p_product: pid, p_name: name, p_stars: getStars(), p_body: m.body.querySelector('#pvBody').value || '' }) || [];
           m.close(); toast('اتضاف التقييم', 'ok'); load();
-        } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+        } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
       };
       m.foot.prepend(save);
     };
@@ -354,7 +354,7 @@ VIEWS.sitegate = {
             try {
               await rpc('admin_site_allow_remove', { p_idents: idents });
               toast('اتشال من القائمة'); load(); if (q) search(q);
-            } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+            } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
           }, 'إزالة');
         });
       } catch (e) { listBox.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
@@ -385,7 +385,7 @@ VIEWS.sitegate = {
             const r = await rpc('admin_site_allow_add', { p_user: b.getAttribute('data-add') });
             toast((r && r.already) ? 'العميل ده مسموح له بالفعل' : ((r && r.name ? r.name : 'العميل') + ' بقى مسموح له يفتح الموقع'));
             load(); search(q);
-          } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); b.disabled = false; }
+          } catch (e) { toast('فشل: ' + errText(e), 'bad'); b.disabled = false; }
         });
       } catch (e) { resBox.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }
     }
@@ -483,7 +483,7 @@ VIEWS.settings = {
                 body: { key: 'store', value, updated_at: new Date().toISOString() }
               });
               toast('الإعدادات اتحفظت', 'ok'); siteBuildFlag('settings', 'store', Object.keys(value || {})); load();
-            } catch (e) { toast('فشل: ' + (e.message || e), 'bad'); }
+            } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
           };
         }
       } catch (e) { box.innerHTML = `<div class="err-box"><b>مشكلة:</b> ${esc(e.message || e)}</div>`; }

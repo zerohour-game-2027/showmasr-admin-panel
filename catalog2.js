@@ -96,7 +96,7 @@ VIEWS.categories = {
           if (row) await api('/rest/v1/categories?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = body.name; await api('/rest/v1/categories', { method: 'POST', body, prefer: 'return=minimal' }); }
           m.close(); toast('اتحفظ', 'ok'); siteBuildFlag('category', row ? row.id : body.id, Object.keys(body)); CATS.list = []; c.load(); g.load();
-        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+        } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
       };
       m.foot.prepend(b);
     }
@@ -344,7 +344,7 @@ VIEWS.categories = {
           if (row) await api('/rest/v1/product_groups?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = $('#g_id').value.trim() || ('g-' + Date.now().toString(36)); await api('/rest/v1/product_groups', { method: 'POST', body, prefer: 'return=minimal' }); }
           m.close(); toast('اتحفظ', 'ok'); siteBuildFlag('group', row ? row.id : body.id, Object.keys(body)); CATS.groups = []; g.load();
-        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+        } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
       };
       m.foot.prepend(b);
     }
@@ -422,7 +422,7 @@ VIEWS.ads = {
           $(targetEl).value = nm;
           if (/^video/i.test(f.type)) $('#a_kind').value = 'video';
           toast('اترفع: ' + nm + ' — متنساش تحفظ', 'ok');
-        } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
+        } catch (e) { toast('الرفع فشل: ' + errText(e), 'bad'); }
       };
       $('#a_upbtn').onclick = () => upload('#a_up', '#a_media', 'ad');
       $('#a_supbtn').onclick = () => upload('#a_sup', '#a_smedia', 'ad-site');
@@ -441,12 +441,12 @@ VIEWS.ads = {
           if (row) await api('/rest/v1/ads?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body, prefer: 'return=minimal' });
           else { body.id = $('#a_id').value.trim() || ('ad' + Date.now().toString(36)); await api('/rest/v1/ads', { method: 'POST', body, prefer: 'return=minimal' }); }
           m.close(); toast('اتحفظ', 'ok'); siteBuildFlag('ad', row ? row.id : body.id, Object.keys(body)); v.load();
-        } catch (e) { toast('فشل: ' + e.message, 'bad'); }
+        } catch (e) { toast('فشل: ' + errText(e), 'bad'); }
       };
       const del = document.createElement('button'); del.className = 'btn danger'; del.textContent = 'أرشفة';
       del.onclick = () => confirmBox('أرشفة الإعلان؟ (يتشال من العرض لكن يفضل في السجل)', async () => {
         try { await api('/rest/v1/ads?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { archived_at: new Date().toISOString(), status: 'archived' }, prefer: 'return=minimal' }); m.close(); toast('اتأرشف', 'ok'); v.load(); }
-        catch (e) { toast('فشل: ' + e.message, 'bad'); }
+        catch (e) { toast('فشل: ' + errText(e), 'bad'); }
       }, 'أرشفة');
       /* حذف نهائي: الصف + ملفاته من bucket «ads» — الملف مايفضلش يتيم في التخزين */
       const hardDel = document.createElement('button'); hardDel.className = 'btn danger'; hardDel.textContent = 'حذف نهائي';
@@ -460,7 +460,7 @@ VIEWS.ads = {
             if (!sr.ok) alertBox('الإعلان اتحذف من اللوحة، بس مش قادر أمسح ' + sr.failed.length + ' ملف من التخزين:\n' + sr.failed.join('\n') + '\nجرب تاني أو امسحه من لوحة Supabase.', 'الملفات لسه في التخزين');
             else toast('اتمسحت ملفاته من التخزين', 'ok');
           }
-        } catch (e) { toast('الحذف فشل: ' + e.message, 'bad'); }
+        } catch (e) { toast('الحذف فشل: ' + errText(e), 'bad'); }
       }, 'حذف نهائي');
       m.foot.prepend(b);
       if (row) { m.foot.prepend(del); m.foot.prepend(hardDel); }
@@ -525,7 +525,7 @@ VIEWS.platforms = {
         try {
           await api('/rest/v1/platforms?id=eq.' + encodeURIComponent(row.id), { method: 'DELETE' });
           toast('اتحذفت من المنصات', 'ok'); v.load();
-        } catch (e) { toast('الحذف فشل: ' + (e && e.message ? e.message : e), 'bad'); }
+        } catch (e) { toast('الحذف فشل: ' + (e && errText(e) ? errText(e) : e), 'bad'); }
       }, 'حذف');
     }
     v.load();

@@ -131,7 +131,7 @@ async function notifCenter() {
     notifPaintList(listBox);
   });
   m.body.querySelector('#nAll').onclick = async () => {
-    try { await rpc('sm_notif_read_all', {}); } catch (e) { toast('مش قادر أحدد كمقروء: ' + e.message, 'bad'); return; }
+    try { await rpc('sm_notif_read_all', {}); } catch (e) { toast('مش قادر أحدد كمقروء: ' + errText(e), 'bad'); return; }
     NOTIF.items.forEach(r => r.read = true);
     notifPaintBell(); notifPaintList(listBox);
     m.body.querySelectorAll('.ntile-n').forEach(n => { n.textContent = '0'; n.classList.remove('has'); });

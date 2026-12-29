@@ -139,7 +139,7 @@ function drawBulkBar(box, q, rows) {
       PSTATE.sel.clear();
       drawFolders(box, q);
     } catch (e) {
-      toast('فشل: ' + (e.message || e), 'bad');
+      toast('فشل: ' + errText(e), 'bad');
       el.querySelectorAll('button').forEach(b => b.disabled = false);
     }
   };
@@ -344,7 +344,7 @@ async function drawFoldersInner(box, q) {
         if (sub) sub.textContent = list.length + ' منتج · ' + list.filter(p => p.active).length + ' ظاهر';
       }
       toast(cur.active ? 'المنتج ظاهر للعملاء' : 'المنتج اتخفي', 'ok');
-    } catch (err) { toast('مش قادر أغيّر: ' + (err.message || err), 'bad'); }
+    } catch (err) { toast('مش قادر أغيّر: ' + errText(err), 'bad'); }
     finally { b.disabled = false; }
   });
 }
@@ -367,7 +367,7 @@ async function duplicateProduct(id) {
     }
     toast('اتعملت نسخة مخفية — عدّلها واحفظ', 'ok');
     productEditor(newId);
-  } catch (e) { toast('النسخ فشل: ' + (e.message || e), 'bad'); }
+  } catch (e) { toast('النسخ فشل: ' + errText(e), 'bad'); }
 }
 
 function icoFolder() {
@@ -694,7 +694,7 @@ async function productEditor(id, presetCat, presetParent) {
           siteUpload('originals/' + shownPath, out.clean).catch(() => {});
           mats[idx].images = (mats[idx].images || []).concat([url]);
           drawMats(); toast('الصورة اترفعت للخامة — هتظهر على الموقع خلال ٥ دقايق', 'ok');
-        } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
+        } catch (e) { toast('الرفع فشل: ' + errText(e), 'bad'); }
       };
       fi.click();
     });
