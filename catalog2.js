@@ -194,6 +194,10 @@ VIEWS.categories = {
     /* ---------- إعدادات الفئة اللي بتتنقل للمنتجات الجديدة ----------
        كل عمود NULL = «مش محدد في الفئة»، والمنتج الجديد مابياخدش قيمة من الفئة.
        مفيش أي default على الأعمدة دي في الداتابيز، ومفيش أي منتج موجود بيتغيّر. */
+    /* حقول السعر في إعدادات الفئة (بتتنقل للمنتجات الجديدة) محتاجة «تعديل الأسعار» */
+    const PXV = (typeof can === 'function') ? can('prices_edit') : false;
+    const ROV = PXV ? '' : ' readonly style="background:#f6f7f9"';
+    const DISV = PXV ? '' : ' disabled';
     const INH_FIELDS = ['print_enabled','print_mode','print_required','print_min','print_color_names','print_faces_max','print_option_ids','min_qty','step','unit_kind','pricing_mode','tiers','qty_discounts','design_fee_layout','design_fee_logo','design_extra_price','custom_size_enabled'];
     function inheritHtml(row) {
       const g = row || {};
@@ -204,9 +208,9 @@ VIEWS.categories = {
           <option value="1"${v === true ? ' selected' : ''}>نعم</option>
           <option value="0"${v === false ? ' selected' : ''}>لا</option>
         </select>${hint ? `<small>${hint}</small>` : ''}</div>`;
-      const num = (id, label, v, hint) => `<div class="field"><label>${label}</label><input id="${id}" type="number" step="any" value="${v == null ? '' : esc(String(v))}" placeholder="غير محدد">${hint ? `<small>${hint}</small>` : ''}</div>`;
+      const num = (id, label, v, hint, lock) => `<div class="field"><label>${label}</label><input id="${id}" type="number" step="any" value="${v == null ? '' : esc(String(v))}" placeholder="غير محدد"${lock ? ROV : ''}>${hint ? `<small>${hint}</small>` : ''}</div>`;
       const txt = (id, label, v, hint) => `<div class="field"><label>${label}</label><input id="${id}" dir="ltr" value="${v == null ? '' : esc(String(v))}" placeholder="غير محدد">${hint ? `<small>${hint}</small>` : ''}</div>`;
-      const jsn = (id, label, v, hint) => `<div class="field"><label>${label}</label><input id="${id}" class="mono" dir="ltr" value="${v == null ? '' : esc(typeof jv === 'function' ? jv(v) : JSON.stringify(v))}" placeholder="غير محدد">${hint ? `<small>${hint}</small>` : ''}</div>`;
+      const jsn = (id, label, v, hint, lock) => `<div class="field"><label>${label}</label><input id="${id}" class="mono" dir="ltr" value="${v == null ? '' : esc(typeof jv === 'function' ? jv(v) : JSON.stringify(v))}" placeholder="غير محدد"${lock ? ROV : ''}>${hint ? `<small>${hint}</small>` : ''}</div>`;
       const pm = g.print_mode == null ? '' : String(g.print_mode);
       const pr = g.pricing_mode == null ? '' : String(g.pricing_mode);
       const pmodeOpts = [['legacy', 'سعر أساسي + شرائح'], ['simple', 'سعر واحد لكل قطعة'], ['tier', 'شرائح سعرية'], ['material', 'مواد / مقاسات']];
@@ -234,18 +238,18 @@ VIEWS.categories = {
           ${num('g_min_qty', 'أقل كمية سادة', g.min_qty)}
           ${num('g_step', 'خطوة الكمية', g.step)}
           ${txt('g_unit_kind', 'نوع الوحدة (unit_kind)', g.unit_kind)}
-          <div class="field"><label>نظام التسعير</label><select id="g_pricing_mode">
+          <div class="field"><label>نظام التسعير</label><select id="g_pricing_mode"${DISV}>
             <option value=""${pr === '' ? ' selected' : ''}>غير محدد في الفئة</option>
             ${pmodeOpts.map(o => `<option value="${esc(o[0])}"${pr === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}
           </select></div>
-          ${num('g_design_fee_layout', 'رسم تصميم لاي أوت', g.design_fee_layout)}
-          ${num('g_design_fee_logo', 'رسم تصميم لوجو', g.design_fee_logo)}
-          ${num('g_design_extra_price', 'تصميم إضافي', g.design_extra_price)}
+          ${num('g_design_fee_layout', 'رسم تصميم لاي أوت', g.design_fee_layout, '', !PXV)}
+          ${num('g_design_fee_logo', 'رسم تصميم لوجو', g.design_fee_logo, '', !PXV)}
+          ${num('g_design_extra_price', 'تصميم إضافي', g.design_extra_price, '', !PXV)}
           ${tri('g_custom_size_enabled', 'المقاس المخصوص متاح', g.custom_size_enabled)}
         </div>
         <div class="grid2" style="margin-top:10px">
-          ${jsn('g_tiers', 'شرائح السعر (tiers — JSON)', g.tiers, 'مصفوفة شرائح: الكمية والسعر')}
-          ${jsn('g_qty_discounts', 'خصومات الكمية (qty_discounts — JSON)', g.qty_discounts, 'مثال: {"100":5,"500":10}')}
+          ${jsn('g_tiers', 'شرائح السعر (tiers — JSON)', g.tiers, 'مصفوفة شرائح: الكمية والسعر', !PXV)}
+          ${jsn('g_qty_discounts', 'خصومات الكمية (qty_discounts — JSON)', g.qty_discounts, 'مثال: {"100":5,"500":10}', !PXV)}
         </div>
       </details>`;
     }
@@ -254,7 +258,7 @@ VIEWS.categories = {
       const numVal = (sel) => { const v = $(sel).value.trim(); return v === '' ? null : Number(v); };
       const txtVal = (sel) => { const v = $(sel).value.trim(); return v === '' ? null : v; };
       const jsonVal = (sel, label) => { const v = $(sel).value.trim(); if (!v) return null; try { return JSON.parse(v); } catch (e) { throw new Error(label + ' مش JSON صح'); } };
-      return {
+      const out = {
         print_enabled: triVal('#g_print_enabled'),
         print_mode: txtVal('#g_print_mode'),
         print_required: triVal('#g_print_required'),
@@ -273,6 +277,9 @@ VIEWS.categories = {
         design_extra_price: numVal('#g_design_extra_price'),
         custom_size_enabled: triVal('#g_custom_size_enabled')
       };
+      /* من غير «تعديل الأسعار»: أسعار الفئة مابتتبعتش، والقيم المحفوظة بتفضل زي ما هي */
+      if (!PXV) { ['pricing_mode','tiers','qty_discounts','design_fee_layout','design_fee_logo','design_extra_price'].forEach(k => { delete out[k]; }); }
+      return out;
     }
     /* اختيار أنواع الطباعة للفئة — نفس أزرار محرر المنتج */
     async function inheritPick(row) {

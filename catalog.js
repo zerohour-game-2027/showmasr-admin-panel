@@ -124,7 +124,7 @@ function drawBulkBar(box, q, rows) {
     <button class="btn sm" data-bulk="hide">إخفاء</button>
     <select id="bulkcat" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px">${cats}</select>
     <button class="btn sm" data-bulk="move">نقل للقسم</button>
-    <button class="btn sm" data-bulk="price">تعديل السعر الأساسي</button>
+    ${(typeof can === 'function' && can('prices_edit')) ? '<button class="btn sm" data-bulk="price">تعديل السعر الأساسي</button>' : ''}
     <button class="btn sm" data-bulk="wm">علامة مائية</button>
     <button class="btn sm" data-bulk="wmoff">من غير علامة</button>
     <button class="btn sm" data-bulk="clear">إلغاء التحديد</button>
@@ -170,7 +170,8 @@ function drawBulkBar(box, q, rows) {
     }, 'كمّل');
   };
   /* كان prompt() المتصفح — جوه WebView تطبيق الإدارة مش شغال */
-  el.querySelector('[data-bulk="price"]').onclick = () => {
+  const priceBulkBtn = el.querySelector('[data-bulk="price"]');
+  if (priceBulkBtn) priceBulkBtn.onclick = () => {
     const ids = Array.from(PSTATE.sel);
     if (!ids.length) { toast('اختار منتجات الأول', 'bad'); return; }
     const m = modal({ title: 'تعديل السعر الأساسي' });
@@ -375,6 +376,12 @@ function icoFolder() {
 
 /* ---------- product editor ---------- */
 async function productEditor(id, presetCat, presetParent) {
+  /* صلاحية الأسعار: من غير «تعديل الأسعار» كل حقول السعر للقراءة بس،
+     والحفظ مابيبعتش أي سعر — يعني الصلاحية بقت حقيقية مش checkbox. */
+  const PX = (typeof can === 'function') ? can('prices_edit') : false;
+  const RO = PX ? '' : ' readonly style="background:#f6f7f9"';
+  const DIS = PX ? '' : ' disabled';
+  const priceLockNote = PX ? '' : '<div class="muted" style="font-size:12px;margin:0 0 10px">تعديل الأسعار مش ضمن صلاحياتك — حقول السعر ظاهرة للقراءة بس.</div>';
   await loadTaxonomy();
   const m = modal({ title: id ? 'تعديل منتج' : 'منتج جديد', wide: true, footer: false });
   m.body.innerHTML = '<div class="empty">جاري التحميل…</div>';
@@ -425,12 +432,13 @@ async function productEditor(id, presetCat, presetParent) {
   </div>
 
   <div class="sect"><h4>الكميات والسعر</h4>
+    ${priceLockNote}
     <div class="grid3">
       <div class="field"><label>خطوة الكمية</label><input id="f_step" type="number" step="any" value="${p.step == null ? 1 : p.step}"></div>
       <div class="field"><label>وحدة الكمية</label><input id="f_qtyunit" value="${esc(p.qty_unit || '')}" placeholder="علبة / متر / كيلو"></div>
-      <div class="field"><label>السعر الأساسي</label><input id="f_base" type="number" step="any" value="${p.base == null ? 0 : p.base}"></div>
+      <div class="field"><label>السعر الأساسي</label><input id="f_base" type="number" step="any" value="${p.base == null ? 0 : p.base}"${RO}></div>
       <div class="field"><label>نص الوحدة</label><input id="f_unit" value="${esc(p.unit || '')}" placeholder="ج.م / علبة"></div>
-      <div class="field"><label>نظام التسعير</label><select id="f_pmode">${pmodeOpts.map(o => `<option value="${esc(o[0])}" ${o[0] === curPmode ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select><small>لو المنتج ليه مواد ومقاسات بأسعارها، اختار «مواد / مقاسات» والسعر الأساسي بيتساب 0.</small></div>
+      <div class="field"><label>نظام التسعير</label><select id="f_pmode"${DIS}>${pmodeOpts.map(o => `<option value="${esc(o[0])}" ${o[0] === curPmode ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select><small>لو المنتج ليه مواد ومقاسات بأسعارها، اختار «مواد / مقاسات» والسعر الأساسي بيتساب 0.</small></div>
     </div>
     <div class="grid2" style="margin-top:10px">
       <div class="field"><label>خيار 1 — عنوان</label><input id="f_o1lab" value="${esc(p.opt1_lab || '')}"></div>
@@ -477,9 +485,9 @@ async function productEditor(id, presetCat, presetParent) {
   <div class="sect"><h4>الطباعة والتصميم</h4>
     <div class="grid3">
       <div class="field"><label>نص المادة</label><input id="f_matlabel" value="${esc(p.material_label || '')}"></div>
-      <div class="field"><label>رسم تصميم لوجو</label><input id="f_feelogo" type="number" step="any" value="${p.design_fee_logo == null ? 0 : p.design_fee_logo}"></div>
-      <div class="field"><label>رسم تصميم لاي أوت</label><input id="f_feelayout" type="number" step="any" value="${p.design_fee_layout == null ? 0 : p.design_fee_layout}"></div>
-      <div class="field"><label>تصميم إضافي</label><input id="f_feeextra" type="number" step="any" value="${p.design_extra_price == null ? 0 : p.design_extra_price}"></div>
+      <div class="field"><label>رسم تصميم لوجو</label><input id="f_feelogo" type="number" step="any" value="${p.design_fee_logo == null ? 0 : p.design_fee_logo}"${RO}></div>
+      <div class="field"><label>رسم تصميم لاي أوت</label><input id="f_feelayout" type="number" step="any" value="${p.design_fee_layout == null ? 0 : p.design_fee_layout}"${RO}></div>
+      <div class="field"><label>تصميم إضافي</label><input id="f_feeextra" type="number" step="any" value="${p.design_extra_price == null ? 0 : p.design_extra_price}"${RO}></div>
     </div>
     <div style="display:flex;gap:20px;margin-top:10px;flex-wrap:wrap">
       <label class="chk"><input type="checkbox" id="f_printreq" ${p.print_required ? 'checked' : ''}> الطباعة إلزامية</label>
@@ -498,10 +506,10 @@ async function productEditor(id, presetCat, presetParent) {
       <div class="field"><label>تداخل الطباعة (overlap_min)</label><input id="f_overlapmin" type="number" step="any" value="${p.overlap_min == null ? '' : p.overlap_min}"></div>
     </div>
     <div class="grid2" style="margin-top:10px">
-      <div class="field"><label>شرائح السعر (tiers — JSON)</label><input id="f_tiers" class="mono" value="${esc(jv(p.tiers))}"><small>مصفوفة شرائح: الكمية والسعر</small></div>
-      <div class="field"><label>خصومات الكمية (qty_discounts — JSON)</label><input id="f_qdisc" class="mono" value="${esc(jv(p.qty_discounts))}"><small>مثال: {"100":5,"500":10}</small></div>
-      <div class="field"><label>شبكة الطباعة (print_grid — JSON)</label><input id="f_pgrid" class="mono" value="${esc(jv(p.print_grid))}"></div>
-      <div class="field"><label>شبكة التداخل (print_overlap_grid — JSON)</label><input id="f_pogrid" class="mono" value="${esc(jv(p.print_overlap_grid))}"></div>
+      <div class="field"><label>شرائح السعر (tiers — JSON)</label><input id="f_tiers" class="mono" value="${esc(jv(p.tiers))}"${RO}><small>مصفوفة شرائح: الكمية والسعر</small></div>
+      <div class="field"><label>خصومات الكمية (qty_discounts — JSON)</label><input id="f_qdisc" class="mono" value="${esc(jv(p.qty_discounts))}"${RO}><small>مثال: {"100":5,"500":10}</small></div>
+      <div class="field"><label>شبكة الطباعة (print_grid — JSON)</label><input id="f_pgrid" class="mono" value="${esc(jv(p.print_grid))}"${RO}></div>
+      <div class="field"><label>شبكة التداخل (print_overlap_grid — JSON)</label><input id="f_pogrid" class="mono" value="${esc(jv(p.print_overlap_grid))}"${RO}></div>
     </div>
   </details>
 
@@ -644,11 +652,11 @@ async function productEditor(id, presetCat, presetParent) {
     $('#matList').innerHTML = mats.length ? `<table><thead><tr><th>الاسم</th><th>أسعار (JSON)</th><th>صور الخامة</th><th>أقل كمية</th><th>خطوة</th><th>طباعة</th><th>مفعّل</th><th></th></tr></thead><tbody>` +
       mats.map((mm, i) => `<tr>
         <td><input data-mi="${i}" data-k="name" value="${esc(mm.name || '')}" style="width:120px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
-        <td><input data-mi="${i}" data-k="prices" class="mono" value="${esc(jv(mm.prices))}" style="width:230px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
+        <td><input data-mi="${i}" data-k="prices" class="mono" value="${esc(jv(mm.prices))}" style="width:230px;padding:5px;border:1px solid var(--line);border-radius:6px"${RO}></td>
         <td style="min-width:150px"><input data-mi="${i}" data-k="images" value="${esc((mm.images || []).join('، '))}" placeholder="أسماء الصور مفصولة بفاصلة" style="width:130px;padding:5px;border:1px solid var(--line);border-radius:6px"><button class="btn sm" type="button" data-mup="${i}" title="ارفع صورة للخامة دي">↑</button></td>
         <td><input data-mi="${i}" data-k="min_qty" type="number" step="any" value="${mm.min_qty == null ? '' : mm.min_qty}" style="width:80px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
         <td><input data-mi="${i}" data-k="qty_step" type="number" step="any" value="${mm.qty_step == null ? '' : mm.qty_step}" style="width:70px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
-        <td><input data-mi="${i}" data-k="print_price" type="number" step="any" value="${mm.print_price == null ? '' : mm.print_price}" style="width:80px;padding:5px;border:1px solid var(--line);border-radius:6px"></td>
+        <td><input data-mi="${i}" data-k="print_price" type="number" step="any" value="${mm.print_price == null ? '' : mm.print_price}" style="width:80px;padding:5px;border:1px solid var(--line);border-radius:6px"${RO}></td>
         <td><input type="checkbox" data-mi="${i}" data-k="active" ${mm.active === false ? '' : 'checked'}></td>
         <td><button class="btn sm danger" data-mdel="${i}">حذف</button></td></tr>`).join('') + '</tbody></table>'
       : '<div class="muted" style="margin-bottom:8px">مفيش مواد</div>';
@@ -851,6 +859,8 @@ async function productEditor(id, presetCat, presetParent) {
         youtube_url: ytUrl,
         video_caption: $('#f_ytcap').value.trim() || null
       };
+      /* من غير «تعديل الأسعار»: السعر مابيتكتبش خالص في التعديل (القيمة اللي في الداتابيز بتفضل زي ما هي) */
+      if (!PX && id) { ['base','pricing_mode','tiers','qty_discounts','design_fee_logo','design_fee_layout','design_extra_price','print_grid','print_overlap_grid'].forEach(k => { delete body[k]; }); }
       if (!body.name) { showFormErr('اسم المنتج مطلوب — الخانة الأولى فوق.', '#f_name'); throw Object.assign(new Error('اسم المنتج مطلوب'), { shown: true }); }
       if (pmodeVal && pmodeVal !== 'plain_only' && !(body.print_option_ids || []).length) {
         showFormErr('المنتج ده فيه طباعة — اختار نوع طباعة واحد على الأقل من «أنواع الطباعة المتاحة للعميل»، أو حوّله «سادة بس».', '#f_printopts');
@@ -895,6 +905,7 @@ async function productEditor(id, presetCat, presetParent) {
         for (const mm of mats) {
           const row = Object.assign({}, mm, { product_id: pid });
           if (!row.id) delete row.id;
+          if (!PX) { if (row.id) { delete row.prices; delete row.print_price; } else { row.prices = {}; row.print_price = null; } }
           if (row.id) await api('/rest/v1/product_materials?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: row, prefer: 'return=minimal' });
           else await api('/rest/v1/product_materials', { method: 'POST', body: row, prefer: 'return=minimal' });
         }

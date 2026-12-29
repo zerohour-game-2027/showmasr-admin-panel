@@ -298,6 +298,8 @@ function can(perm) {
   if (!S.perms.length) return false;
   return S.perms.indexOf(perm) >= 0;
 }
+/* شاشة المنتجات بتفتح كمان لصاحب «تعديل الأسعار» — يشوف المنتج ويعدّل سعره بس */
+function canNav(n) { if (!n) return false; if (!n.perm) return true; if (can(n.perm)) return true; return Array.isArray(n.permAlt) && n.permAlt.some(can); }
 function isStaff() { return S.role === 'owner' || ['manager', 'shipping', 'ops', 'viewer'].indexOf(S.role) >= 0 || S.perms.length > 0; }
 
 /* ---------- nav ---------- */
@@ -311,14 +313,14 @@ const ICON = {
 const NAV = [
   { id: 'dashboard', label: 'الرئيسية', svg: ICON.home, perm: null },
   { id: 'orders', label: 'الطلبات', svg: ICON.orders, perm: 'orders_view' },
-  { id: 'products', label: 'المنتجات', svg: ICON.products, perm: 'products_edit' },
+  { id: 'products', label: 'المنتجات', svg: ICON.products, perm: 'products_edit', permAlt: ['prices_edit'] },
   { id: 'printopts', label: 'أنواع الطباعة', svg: ICON.products, perm: 'products_edit' },
   { id: 'errors', label: 'أخطاء العملاء', svg: ICON.more, perm: 'errors_view' },
   { id: 'more', label: 'الإدارة', svg: ICON.more, perm: null }
 ];
 function renderNav() {
   const nav = $('#nav');
-  nav.innerHTML = NAV.filter(n => !n.perm || can(n.perm)).map(n => {
+  nav.innerHTML = NAV.filter(n => canNav(n)).map(n => {
     /* العداد الأحمر بيبان على «الإدارة» كمان عشان أي رسالة جديدة تبان من أي صفحة */
     const badge = ((n.id === 'support' || n.id === 'more') && SUPPORT_UNREAD > 0) ? `<span class="pill bad" style="margin-inline-start:6px">${SUPPORT_UNREAD}</span>` : '';
     return `<a href="#/${n.id}" data-p="${n.id}" class="${S.page === n.id ? 'on' : ''}"><span class="ico">${n.svg || n.ico || ''}</span>${esc(n.label)}${badge}</a>`;
@@ -409,7 +411,7 @@ const VIEW_PERM_EXTRA = { categories: 'products_edit', errorsapp: 'errors_view' 
 function viewPerm(id) {
   try {
     const n = (typeof NAV !== 'undefined' ? NAV : []).find(x => x.id === id);
-    if (n) return n.perm ? { perm: n.perm } : null;
+    if (n) return n.perm ? { perm: n.perm, alt: n.permAlt } : null;
     const items = [].concat(typeof MORE_ITEMS !== 'undefined' ? MORE_ITEMS : [], typeof WEB_ITEMS !== 'undefined' ? WEB_ITEMS : []);
     const it = items.find(x => x.id === id);
     if (it) return { perm: it.perm || null, ownerOnly: !!it.ownerOnly };
@@ -429,11 +431,11 @@ function route() {
   window.__dock = null;
   const h = (location.hash || '#/dashboard').replace(/^#\//, '');
   const [page, qs] = h.split('?');
-  let id = VIEWS[page] ? page : (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
+  let id = VIEWS[page] ? page : (NAV.find(n => canNav(n)) || NAV[0]).id;
   /* مفيش شاشة بتفتح من غير صلاحيتها — حتى لو حد كتب الرابط بإيده */
   const need = viewPerm(id);
-  if (need && ((need.perm && !can(need.perm)) || (need.ownerOnly && S.role !== 'owner'))) {
-    const first = (NAV.find(n => !n.perm || can(n.perm)) || NAV[0]).id;
+  if (need && ((need.perm && !can(need.perm) && !((need.alt || []).some(can))) || (need.ownerOnly && S.role !== 'owner'))) {
+    const first = (NAV.find(n => canNav(n)) || NAV[0]).id;
     toast('الشاشة دي محتاجة صلاحية مش متاحة في حسابك', 'bad');
     if (location.hash !== '#/' + first) { location.hash = '#/' + first; }
     else { S.page = first; renderNav(); }
