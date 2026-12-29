@@ -24,7 +24,22 @@ function keySeg(s) {
   const v = String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   return v || 'x';
 }
-function siteImgUrl(path) { return SITE_IMG + String(path || '').replace(/^\/+/, ''); }
+/* 2026-12-29: دالة واحدة لرابط الصورة — نفس منطق الموقع.
+   المسار اللي بيرجع من الرفع بقى بيبدأ بـ m/ (مستودع الـKV)، وكان siteImgUrl بيحط قدامه img/
+   فيطلع img/m/img/… و٤٠٤. دلوقتي: رابط كامل زي ما هو، m/ → showmasr.com/m/…،
+   أي مسار قديم → showmasr.com/img/…، والـimg/ المكرر بيتشال. */
+function siteImgUrl(path) {
+  let u = String(path || '').trim();
+  if (!u) return '';
+  if (/^data:/i.test(u)) return u;
+  u = u.replace(/\/img\/m\/img\//gi, '/m/img/').replace(/\/img\/m\//gi, '/m/');
+  const m = u.match(/^https?:\/\/[^\/]+\/storage\/v1\/object\/(?:public\/)?(.+)$/i);
+  if (m) { u = m[1]; const sg = u.split('/'); if (sg.length > 1 && sg[0] !== 'm' && sg[0] !== 'img') u = sg.slice(1).join('/'); }
+  else if (/^https?:/i.test(u)) return u;
+  u = u.replace(/^\/+/, '').replace(/^img\//, '');
+  if (/^m\//.test(u)) return 'https://showmasr.com/' + u;
+  return SITE_IMG + u;
+}
 /* المسار القديم (products/<id>/<file> أو originals/... أو org/<x>/<id>/<file>) بيتحوّل لمجلد من الاتنين
    اللي الدالة بتقبلهم. الدالة بتضيف اسم ملف عشوائي جوه المجلد اللي بنبعته،
    فالرابط اللي بيترجع هو المصدر الوحيد للمسار الفعلي. */
