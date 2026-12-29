@@ -614,6 +614,16 @@ async function productEditor(id, presetCat, presetParent) {
 
   /* images */
   let imgs = Array.isArray(p.images) ? p.images.slice() : [];
+  /* 2026-12-29: الرفع async — كان ممكن «حفظ المنتج» يتداس قبل ما يخلص، فتتحفظ images فاضية
+     والمنتج يطلع من غير صورة. IMG_BUSY بيمنع الحفظ طول ما فيه رفع، وIMG_ERR بيمنعه لو الرفع فشل. */
+  let IMG_BUSY = 0, IMG_ERR = null;
+  function imgErrText(e, f) {
+    const t = (f && f.type) || '', n = (f && f.name) || '';
+    if (/heic|heif/i.test(t) || /\.(heic|heif)$/i.test(n)) return 'الملف HEIC — حوّله JPG أو PNG الأول';
+    if (f && f.size > 8 * 1024 * 1024) return 'الصورة أكبر من ٨ ميجا — صغّرها وارفعها تاني';
+    if (/Failed to fetch|NetworkError/i.test(String((e && e.message) || e))) return 'مفيش اتصال بالسيرفر وقت الرفع — جرّب تاني';
+    return (e && e.message) || 'سبب غير معروف';
+  }
   let wmMode = (p.watermark_mode === 'dark' || p.watermark_mode === 'light') ? p.watermark_mode : (p.watermark === false ? 'off' : 'auto');
   function paintWm() {
     document.querySelectorAll('#wmChips .wmchip').forEach(b => b.classList.toggle('primary', b.getAttribute('data-wm') === wmMode));
@@ -636,6 +646,9 @@ async function productEditor(id, presetCat, presetParent) {
     const nm = siteImgName('.jpg');
     const shownPath = 'products/' + pid + '/' + nm;
     const cleanPath = 'originals/products/' + pid + '/' + nm;
+    const _sb = $('#pSave');
+    IMG_BUSY++; IMG_ERR = null;
+    if (_sb) { _sb.dataset.txt = _sb.dataset.txt || _sb.textContent; _sb.disabled = true; _sb.textContent = 'بترفع الصورة…'; }
     try {
       const out = await smProcess(f, 1200, 0.72, wmMode);
       const shown = (wmMode === 'off') ? out.clean : (out.marked || out.clean);
@@ -644,7 +657,13 @@ async function productEditor(id, presetCat, presetParent) {
       siteUpload(cleanPath, out.clean).catch(() => {});
       imgs.push(url); drawImgs();
       toast('الصورة اترفعت — هتظهر على الموقع خلال ٥ دقايق', 'ok');
-    } catch (e) { toast('الرفع فشل: ' + e.message, 'bad'); }
+    } catch (e) {
+      IMG_ERR = imgErrText(e, f);
+      toast('الرفع فشل: ' + IMG_ERR + ' — المنتج مش هيتحفظ من غير الصورة', 'bad');
+    } finally {
+      IMG_BUSY--;
+      if (_sb) { _sb.disabled = false; _sb.textContent = _sb.dataset.txt || 'حفظ المنتج'; }
+    }
   };
 
   /* materials */
@@ -785,7 +804,11 @@ async function productEditor(id, presetCat, presetParent) {
   })();
   ['#f_name', '#f_id'].forEach(sel => { const el = $(sel); if (el) el.addEventListener('input', clearFormErr); });
   $('#pSave').onclick = async () => {
-    const btn = $('#pSave'); btn.disabled = true;
+    const btn = $('#pSave');
+    /* 2026-12-29: ممنوع نحفظ والرفع لسه شغال أو فشل — دي كانت بتخلي المنتج يتسجل بصور فاضية */
+    if (IMG_BUSY > 0) { toast('الصورة لسه بترفع — استنى ثانية وبعدين احفظ', 'bad'); return; }
+    if (IMG_ERR) { toast('الصورة مرفعتش (' + IMG_ERR + ') — ارفعها تاني أو شيلها من الشاشة قبل الحفظ', 'bad'); return; }
+    btn.disabled = true;
     clearFormErr();
     /* نوع الطلب إلزامي — بنوقف قبل الداتابيز بدل ما نحفظ بنوع مش مقصود */
     if (!pmodeVal) {
