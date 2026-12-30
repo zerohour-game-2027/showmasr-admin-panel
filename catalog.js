@@ -589,8 +589,8 @@ async function productEditor(id, presetCat, presetParent) {
       if (!st.stale) { siteLine.textContent = 'الموقع بيوري القيم دي بالفعل ✓'; siteLine.style.color = '#067647'; return; }
       siteLine.style.color = '#b54708';
       siteLine.textContent = st.missing
-        ? 'الموقع لسه مش عارف المنتج ده — بيظهر بعد ما بناء الموقع يشتغل.'
-        : 'الموقع لسه بيوري ' + (st.live && st.live.base != null ? st.live.base + ' ج.م' : 'نسخة قديمة') + ' — التعديل ده مش على الموقع لحد ما البناء يشتغل.';
+        ? 'اتحفظ ✓ — المنتج هيظهر على الموقع خلال ثواني.'
+        : 'اتحفظ ✓ — هيتحدّث على الموقع خلال ثواني.';
     }, 60);
   }
 
