@@ -55,9 +55,16 @@ const LIVE = {
      وحماية: ممنوع نعيد الرسم وفيه حقل في الفوكس أو المستخدم كتب حاجة لسه محفوظة. */
   busy() {
     if (document.querySelector('.modal-bg')) return true;
-    const a = document.activeElement;
-    if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
-    return !!window.__liveDirty;
+    /* ١) المستخدم واقف في حقل دلوقتي → استنى */
+    if (LIVE.isField(document.activeElement)) return true;
+    /* ٢) فيه حقل اتكتب فيه ومحتواه لسه مختلف عن اللي كان عليه → استنى لحد ما يرجع أو يسيب الشاشة */
+    const fields = document.querySelectorAll('#content input, #content textarea, #content select');
+    for (let i = 0; i < fields.length; i++) { if (fields[i].__lvDirty) return true; }
+    return false;
+  },
+  isField(el) {
+    if (!el) return false;
+    return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '') || !!el.isContentEditable;
   },
   refresh(scr) {
     if (this.busy()) { this.pending = scr; this.arm(); return; }
@@ -83,12 +90,23 @@ const LIVE = {
     setTimeout(() => this.start(), d);
   }
 };
-/* المستخدم كتب في حقل؟ منعيدش الرسم عليه لحد ما يسيب الشاشة أو الحقل يخرج من الفوكس */
+/* علامة «الحقل ده اتغيّر» — بتتحط أول ما المستخدم يبدأ يكتب، وبتتشال لو رجّع القيمة زي ما كانت.
+   الهدف: التحديث اللحظي ما يمسحش كتابة حد، ويرجع يشتغل أول ما الحقل يتساب ومحتواه زي ما كان. */
 try {
+  document.addEventListener('focusin', function (e) {
+    const t = e.target;
+    if (LIVE.isField(t)) { t.__lvStart = t.value; }
+  }, true);
   document.addEventListener('input', function (e) {
     const t = e.target;
-    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) window.__liveDirty = true;
+    if (!LIVE.isField(t)) return;
+    if (t.__lvStart === undefined) t.__lvStart = t.value;
+    t.__lvDirty = (t.value !== t.__lvStart);
+    if (t.__lvDirty && LIVE.pending) LIVE.arm();
   }, true);
-  window.addEventListener('hashchange', function () { window.__liveDirty = false; });
+  document.addEventListener('focusout', function (e) {
+    const t = e.target;
+    if (LIVE.isField(t)) { t.__lvDirty = (t.value !== (t.__lvStart === undefined ? t.value : t.__lvStart)); }
+  }, true);
 } catch (e) { }
 try { LIVE.start(); } catch (e) { }
