@@ -72,17 +72,22 @@ const LIVE = {
     if (typeof route === 'function') { try { route(); return; } catch (e) { } }
     location.hash = '#/' + scr;
   },
+  /* فيه تحديث مستني: بنحاول كل شوية لحد ما الشاشة تبقى فاضية من الكتابة.
+     مستحيل نعيد الرسم وفيه حقل في الفوكس أو فيه كتابة مش محفوظة. */
   arm() {
     if (this.armed) return;
     this.armed = true;
-    const tryNow = () => {
+    let tries = 0;
+    const tick = () => {
       setTimeout(() => {
+        if (!this.pending) { this.armed = false; return; }
+        if (this.pending !== S.page) { this.pending = null; this.armed = false; return; }
+        if (this.busy()) { if (++tries < 240) tick(); else this.armed = false; return; }
         this.armed = false;
-        if (this.pending && !this.busy()) this.refresh(this.pending);
-      }, 350);
+        this.refresh(this.pending);
+      }, 700);
     };
-    document.addEventListener('focusout', tryNow, { once: true });
-    document.addEventListener('change', tryNow, { once: true });
+    tick();
   },
   retryLater() {
     this.retry++;
