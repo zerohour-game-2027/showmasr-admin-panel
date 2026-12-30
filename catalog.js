@@ -56,6 +56,12 @@ VIEWS.products = {
   title: 'المنتجات',
   async render(el) {
     await loadTaxonomy(true);
+    /* 2026-12-30 (خطأ onclick اللي اتلقط في site_errors): الشاشة دي async — لو المستخدم غيّر
+       الشاشة أو دوس تاب تاني وإحنا لسه بنحمّل، route() بيستبدل عنصر المحتوى القديم، والرندر
+       القديم كان بيكمّل ويستخدم $() اللي بيبحث في الصفحة كلها → null →
+       «Cannot set properties of null (setting 'onclick')» وأزرار الشاشة تفضل ميتة.
+       الحل: نخرج بهدوء لو العنصر خرج من الصفحة، وكل بحث يبقى جوه el نفسه مش في الـdocument. */
+    if (!el || !document.body.contains(el)) return;
     let tab = 'list', q = S.query.q || '';
     PSTATE.sel.clear();
     /* 2026-12-30: الفلاتر ما بتتمسحش عند إعادة رسم الشاشة — بترجع زي ما المستخدم سايبها
@@ -83,13 +89,17 @@ VIEWS.products = {
       </div>
       <div id="pbulk"></div>
       <div id="ptab"></div></div>`;
-    const body = $('#ptab');
+    const body = el.querySelector('#ptab');
     /* تحديث تلقائي للقايمة وهي مفتوحة: أي إضافة/حذف/تعديل منتج من جهاز تاني لازم يبان
        من غير F5 — بنعيد الرسم كل ٢٥ ثانية ولسه إحنا على شاشة المنتجات ومفيش فورم مفتوح. */
     if (window.__prodTick) { clearInterval(window.__prodTick); window.__prodTick = null; }
     const prodRefresh = () => {
       if (S.page !== 'products' || tab !== 'list') return;
-      if (!document.body.contains(body) || document.querySelector('.modal-bg')) return;
+      if (!body || !document.body.contains(body)) {
+        if (window.__prodTick) { clearInterval(window.__prodTick); window.__prodTick = null; }
+        return;
+      }
+      if (document.querySelector('.modal-bg')) return;
       const sc = window.scrollY || document.documentElement.scrollTop || 0;
       Promise.resolve(drawFolders(body, q, { keep: true })).then(() => { try { window.scrollTo(0, sc); } catch (e) { } }).catch(() => { });
     };
@@ -100,22 +110,29 @@ VIEWS.products = {
     if (window.__prodFocus) window.removeEventListener('focus', window.__prodFocus);
     window.__prodFocus = () => prodRefresh();
     window.addEventListener('focus', window.__prodFocus);
+    /* كل عنصر بيتجاب من جوه el — عشان لو الشاشة اتغيّرت في نص التحميل مفيش null */
+    const segEl = el.querySelector('#pseg');
+    const pqEl = el.querySelector('#pq');
+    const fltEl = el.querySelector('#pflt');
+    const catEl = el.querySelector('#pcat');
+    const newEl = el.querySelector('#pnew');
+    const bulkEl = el.querySelector('#pbulk');
     const paint = () => {
-      $('#pseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+      if (segEl) segEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
       /* 2026-12-30: البحث والفلترين بيخصّوا قايمة المنتجات بس. على تاب «الأقسام والفئات»
          كانوا لسه ظاهرين وبيتدوس عليهم ومفيش أي حاجة بتحصل (شكوى محمود) — فبيتخفوا هناك. */
       const onList = tab === 'list';
-      ['#pq', '#pflt', '#pcat'].forEach(s => { const e = $(s); if (e) e.style.display = onList ? '' : 'none'; });
-      if (!onList) { $('#pbulk').innerHTML = ''; VIEWS.categories.render(body); return; }
-      drawFolders(body, q);
+      [pqEl, fltEl, catEl].forEach(e2 => { if (e2) e2.style.display = onList ? '' : 'none'; });
+      if (!onList) { if (bulkEl) bulkEl.innerHTML = ''; VIEWS.categories.render(body); return; }
+      if (body) drawFolders(body, q);
     };
-    $('#pseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; paint(); };
-    $('#pq').oninput = () => { clearTimeout(window.__pqT); window.__pqT = setTimeout(() => { q = $('#pq').value.trim(); Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list') drawFolders(body, q); }, 350); };
-    $('#pflt').onchange = () => { PSTATE.filter = $('#pflt').value; Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list') drawFolders(body, q); };
-    $('#pcat').onchange = () => { PSTATE.cat = $('#pcat').value; Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list') drawFolders(body, q); };
-    $('#pnew').onclick = () => productEditor(null);
+    if (segEl) segEl.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; paint(); };
+    if (pqEl) pqEl.oninput = () => { clearTimeout(window.__pqT); window.__pqT = setTimeout(() => { q = pqEl.value.trim(); Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list' && body) drawFolders(body, q); }, 350); };
+    if (fltEl) fltEl.onchange = () => { PSTATE.filter = fltEl.value; Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list' && body) drawFolders(body, q); };
+    if (catEl) catEl.onchange = () => { PSTATE.cat = catEl.value; Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list' && body) drawFolders(body, q); };
+    if (newEl) newEl.onclick = () => productEditor(null);
     /* القيم المحفوظة بترجع على الفلاتر قبل أول رسم */
-    { const _f = $('#pflt'); if (_f) _f.value = PSTATE.filter || ''; const _c = $('#pcat'); if (_c) _c.value = PSTATE.cat || ''; }
+    { if (fltEl) fltEl.value = PSTATE.filter || ''; if (catEl) catEl.value = PSTATE.cat || ''; }
     paint();
   }
 };
