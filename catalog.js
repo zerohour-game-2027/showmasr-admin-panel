@@ -57,7 +57,9 @@ VIEWS.products = {
   async render(el) {
     await loadTaxonomy(true);
     let tab = 'list', q = S.query.q || '';
-    PSTATE.sel.clear(); PSTATE.filter = ''; PSTATE.cat = '';
+    PSTATE.sel.clear();
+    /* 2026-12-30: الفلاتر ما بتتمسحش عند إعادة رسم الشاشة — بترجع زي ما المستخدم سايبها
+       (نفس فكرة «الرجوع للقايمة زي ما كانت»)، والقيمة بتتحط على القايمة نفسها تحت. */
     Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]);
     const catOpts = CATS.list.map(c => `<option value="${esc(c.name || c.id)}">${esc(c.name || c.id)}</option>`).join('');
     el.innerHTML = `<div class="panel">
@@ -89,7 +91,7 @@ VIEWS.products = {
       if (S.page !== 'products' || tab !== 'list') return;
       if (!document.body.contains(body) || document.querySelector('.modal-bg')) return;
       const sc = window.scrollY || document.documentElement.scrollTop || 0;
-      Promise.resolve(drawFolders(body, q)).then(() => { try { window.scrollTo(0, sc); } catch (e) { } }).catch(() => { });
+      Promise.resolve(drawFolders(body, q, { keep: true })).then(() => { try { window.scrollTo(0, sc); } catch (e) { } }).catch(() => { });
     };
     window.__prodTick = setInterval(prodRefresh, 25000);
     if (window.__prodVis) document.removeEventListener('visibilitychange', window.__prodVis);
@@ -100,7 +102,11 @@ VIEWS.products = {
     window.addEventListener('focus', window.__prodFocus);
     const paint = () => {
       $('#pseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-      if (tab === 'tax') { $('#pbulk').innerHTML = ''; VIEWS.categories.render(body); return; }
+      /* 2026-12-30: البحث والفلترين بيخصّوا قايمة المنتجات بس. على تاب «الأقسام والفئات»
+         كانوا لسه ظاهرين وبيتدوس عليهم ومفيش أي حاجة بتحصل (شكوى محمود) — فبيتخفوا هناك. */
+      const onList = tab === 'list';
+      ['#pq', '#pflt', '#pcat'].forEach(s => { const e = $(s); if (e) e.style.display = onList ? '' : 'none'; });
+      if (!onList) { $('#pbulk').innerHTML = ''; VIEWS.categories.render(body); return; }
       drawFolders(body, q);
     };
     $('#pseg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; paint(); };
@@ -108,6 +114,8 @@ VIEWS.products = {
     $('#pflt').onchange = () => { PSTATE.filter = $('#pflt').value; Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list') drawFolders(body, q); };
     $('#pcat').onchange = () => { PSTATE.cat = $('#pcat').value; Object.keys(PFOLD_SHOWN).forEach(k => delete PFOLD_SHOWN[k]); if (tab === 'list') drawFolders(body, q); };
     $('#pnew').onclick = () => productEditor(null);
+    /* القيم المحفوظة بترجع على الفلاتر قبل أول رسم */
+    { const _f = $('#pflt'); if (_f) _f.value = PSTATE.filter || ''; const _c = $('#pcat'); if (_c) _c.value = PSTATE.cat || ''; }
     paint();
   }
 };
@@ -244,13 +252,21 @@ async function wmApplyTo(ids, mode){
 /* نفس تقسيم لوحة التطبيق: فولدر لكل قسم، والمنتجات جواه، و«+ منتج في <القسم>» تحت */
 /* الرسم الواحد بيمنع رسم تاني في نفس الوقت — التحديث التلقائي كان ممكن يبدأ رسم
    والتحديث اليدوي يبدأ رسم تاني، فالقايمة تفضل على «جاري التحميل…» */
-async function drawFolders(box, q) {
-  if (window.__prodBusy) return;
+/* 2026-12-30: لو فيه رسم شغال، الضغطة الجديدة بتتحفظ وتتنفذ بعده — قبل كده كانت بتترمي
+   بصمت، فضغطة الفلتر وقت التحديث التلقائي كانت بتضيع والليستة تفضل زي ما هي. */
+async function drawFolders(box, q, opts) {
+  if (window.__prodBusy) { window.__prodQueued = { box, q, opts }; return; }
   window.__prodBusy = true;
-  try { await drawFoldersInner(box, q); } finally { window.__prodBusy = false; }
+  try { await drawFoldersInner(box, q, opts); }
+  finally {
+    window.__prodBusy = false;
+    const nq = window.__prodQueued;
+    if (nq) { window.__prodQueued = null; drawFolders(nq.box, nq.q, nq.opts); }
+  }
 }
-async function drawFoldersInner(box, q) {
-  box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+async function drawFoldersInner(box, q, opts) {
+  /* التحديث التلقائي مابيمسحش الليستة من تحت إيد المستخدم — علامة التحميل للرسم الأول بس */
+  if (!(opts && opts.keep)) box.innerHTML = '<div class="empty">جاري التحميل…</div>';
   const f = ['select=id,name,cat,group_id,active,hot,sort,base,per,min_qty,print_min,print_mode,print_note,print_kind,print_faces_max,qty_unit,images,product_materials(prices,active)'];
   if (q) f.push('or=(name.ilike.*' + encodeURIComponent(q) + '*,id.ilike.*' + encodeURIComponent(q) + '*)');
   f.push('order=sort.asc,created_at.desc', 'limit=1000');
