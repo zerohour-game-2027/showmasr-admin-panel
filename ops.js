@@ -607,28 +607,34 @@ VIEWS.support = {
   }
 };
 
-/* كلّم العميل من الطلب: بيفتح جلسة دعم kind='team' للعميل (أو يعيد استخدام المفتوحة)
-   وبعدها بيفتح المحادثة — أي رسالة بـsender='admin' التريجر بيحوّلها إشعار في التطبيق. */
-async function messageCustomer(userId, whoName) {
+/* كلّم العميل من الطلب: بيكتب الموظف الرسالة وبيبعتها بـsm_support_start_team
+   (SECURITY DEFINER · بتتحقق من sm_can('support_initiate') · بتعمل الجلسة kind='team'
+   وstarted_by=auth.uid() وأول رسالة sender='admin' في نفس الاستدعاء — والتريجر بيبعت
+   إشعار «رسالة من فريق شومصر» للعميل في التطبيق). مفيش INSERT مباشر على الجدول. */
+function messageCustomer(userId, whoName) {
   if (!userId) { toast('الطلب ده زائر — مفيش حساب يتبعتله رسالة في التطبيق', 'bad'); return; }
-  const myId = (S.sess && S.sess.user && S.sess.user.id) || null;
-  let sessionId = null;
-  try {
-    const open = await api('/rest/v1/sm_support_sessions?select=id&user_id=eq.' + encodeURIComponent(userId) + '&closed_at=is.null&order=opened_at.desc&limit=1');
-    if (Array.isArray(open) && open.length) sessionId = open[0].id;
-  } catch (e) { /* لو القراءة فشلت بنكمل ونحاول نعمل جلسة */ }
-  if (!sessionId) {
+  const m = modal({ title: 'رسالة دعم للعميل' + (whoName ? ' — ' + whoName : '') });
+  m.body.innerHTML = `<div class="field"><label>الرسالة</label>
+      <textarea id="mcBody" rows="5" maxlength="2000" placeholder="اكتب الرسالة اللي هتوصل للعميل في التطبيق كإشعار…"></textarea></div>
+    <div class="muted" style="font-size:11.5px;margin-top:6px">بتوصل كإشعار «رسالة من فريق شومصر» جوه التطبيق.</div>`;
+  m.foot.innerHTML = '<div class="sp"></div><button class="btn" id="mcCancel">إلغاء</button><button class="btn primary" id="mcSend">إرسال</button>';
+  const ta = m.body.querySelector('#mcBody');
+  m.foot.querySelector('#mcCancel').onclick = m.close;
+  ta.focus();
+  m.foot.querySelector('#mcSend').onclick = async () => {
+    const body = ta.value.trim();
+    if (!body) { toast('اكتب الرسالة الأول'); return; }
+    const btn = m.foot.querySelector('#mcSend');
+    btn.disabled = true;
     try {
-      const made = await api('/rest/v1/sm_support_sessions', { method: 'POST', prefer: 'return=representation', body: {
-        user_id: userId, staff_id: myId, kind: 'team', started_by: myId,
-        customer_name: whoName || null, opened_at: new Date().toISOString()
-      }});
-      const rec = Array.isArray(made) ? made[0] : made;
-      sessionId = rec && rec.id != null ? rec.id : null;
-    } catch (e) { toast('مقدرتش أفتح محادثة: ' + (e.message || e), 'bad'); return; }
-  }
-  if (!sessionId) { toast('مقدرتش أفتح محادثة للعميل ده', 'bad'); return; }
-  supportOpen(userId, sessionId, whoName);
+      await rpc('sm_support_start_team', { p_user: userId, p_body: body });
+      m.close();
+      toast('اتبعتت للعميل', 'ok');
+      if (S.page === 'support' && typeof window.__supportReload === 'function') window.__supportReload();
+    } catch (e) {
+      toast('الإرسال فشل: ' + (e.message || e), 'bad');
+    } finally { btn.disabled = false; }
+  };
 }
 async function supportOpen(userId, sessionId, whoName) {
   if (window.__dock && window.__dock.close) { try { window.__dock.close(); } catch (e) { } }
