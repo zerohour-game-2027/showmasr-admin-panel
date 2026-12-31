@@ -142,7 +142,7 @@ VIEWS.orders = {
             <td><b class="mono">${esc(o.id)}</b>${o.quote_needed ? ' <span class="pill warn">تسعير</span>' : ''}${(o.notes && String(o.notes).trim()) ? ' <span class="pill" title="' + esc(String(o.notes)) + '">ملاحظة</span>' : ''}${o.src_campaign ? ' <span class="pill info" title="حملة">' + esc(o.src_campaign) + '</span>' : ''}</td>
             <td>${o.user_id ? (esc(custLabel(o)) || '<span class="muted">عميل مسجل</span>') : '<span class="pill info">زائر</span>' + (o.customer_name ? ' <span class="muted">' + esc(o.customer_name) + '</span>' : '')}</td><td>${stPill(o.status)}</td><td class="num">${o.item_count == null ? '' : o.item_count}</td>
             <td class="num">${money((o.subtotal != null && o.subtotal !== '') ? o.subtotal : (o.est_price != null ? o.est_price : 0))}</td><td class="num">${money(o.shipping_amount)}</td><td class="nowrap">${dt(o.created_at)}</td>
-            <td class="row-actions"><button class="btn sm" data-o="${esc(o.id)}">فتح</button></td></tr>`).join('') + '</tbody></table>' +
+            <td class="row-actions"><button class="btn sm" data-o="${esc(o.id)}">فتح</button>${o.user_id ? ` <button class="btn sm" data-msg="${esc(o.user_id)}" data-nm="${esc(custLabel(o) || '')}" title="ابعت رسالة دعم توصل للعميل في التطبيق">كلّم العميل</button>` : ''}</td></tr>`).join('') + '</tbody></table>' +
           `<div class="pager"><span>${r.total} طلب · صفحة ${page + 1}</span><div class="sp"></div>
             <button class="btn sm" id="oprev" ${page === 0 ? 'disabled' : ''}>السابق</button>
             <button class="btn sm" id="onext" ${(page + 1) * per >= r.total ? 'disabled' : ''}>التالي</button></div>`
@@ -151,6 +151,7 @@ VIEWS.orders = {
         if ($('#oprev')) $('#oprev').onclick = () => { page--; load(); };
         if ($('#onext')) $('#onext').onclick = () => { page++; load(); };
         box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => orderOpen(b.getAttribute('data-o')));
+        box.querySelectorAll('[data-msg]').forEach(b => b.onclick = () => messageCustomer(b.getAttribute('data-msg'), b.getAttribute('data-nm')));
       } catch (e) { showErr(box, e); }
     }
     $('#ostatus').onchange = () => { status = $('#ostatus').value; page = 0; load(); };
@@ -606,6 +607,29 @@ VIEWS.support = {
   }
 };
 
+/* كلّم العميل من الطلب: بيفتح جلسة دعم kind='team' للعميل (أو يعيد استخدام المفتوحة)
+   وبعدها بيفتح المحادثة — أي رسالة بـsender='admin' التريجر بيحوّلها إشعار في التطبيق. */
+async function messageCustomer(userId, whoName) {
+  if (!userId) { toast('الطلب ده زائر — مفيش حساب يتبعتله رسالة في التطبيق', 'bad'); return; }
+  const myId = (S.sess && S.sess.user && S.sess.user.id) || null;
+  let sessionId = null;
+  try {
+    const open = await api('/rest/v1/sm_support_sessions?select=id&user_id=eq.' + encodeURIComponent(userId) + '&closed_at=is.null&order=opened_at.desc&limit=1');
+    if (Array.isArray(open) && open.length) sessionId = open[0].id;
+  } catch (e) { /* لو القراءة فشلت بنكمل ونحاول نعمل جلسة */ }
+  if (!sessionId) {
+    try {
+      const made = await api('/rest/v1/sm_support_sessions', { method: 'POST', prefer: 'return=representation', body: {
+        user_id: userId, staff_id: myId, kind: 'team', started_by: myId,
+        customer_name: whoName || null, opened_at: new Date().toISOString()
+      }});
+      const rec = Array.isArray(made) ? made[0] : made;
+      sessionId = rec && rec.id != null ? rec.id : null;
+    } catch (e) { toast('مقدرتش أفتح محادثة: ' + (e.message || e), 'bad'); return; }
+  }
+  if (!sessionId) { toast('مقدرتش أفتح محادثة للعميل ده', 'bad'); return; }
+  supportOpen(userId, sessionId, whoName);
+}
 async function supportOpen(userId, sessionId, whoName) {
   if (window.__dock && window.__dock.close) { try { window.__dock.close(); } catch (e) { } }
   const m = dock({ title: 'محادثة دعم' });
