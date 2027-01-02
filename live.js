@@ -4,7 +4,7 @@
 const LIVE = {
   ws: null, ref: 1, hb: null, retry: 0, joined: 0, want: 0, timers: {},
   TABLES: ['orders', 'order_notes', 'payments', 'ads', 'ad_types', 'settings', 'profiles', 'staff_invites', 'sm_leads'],
-  SCREEN: { orders: 'orders', order_notes: 'orders', payments: 'orders', ads: 'ads', ad_types: 'ads', settings: 'settings', profiles: 'staff', staff_invites: 'staff', sm_leads: 'leads' },
+  SCREEN: { orders: 'orders', order_notes: 'orders', payments: 'orders', ads: 'ads', ad_types: 'adtypes', settings: 'settings', profiles: 'staff', staff_invites: 'staff', sm_leads: 'leads' },
   start() {
     if (this.ws && this.ws.readyState <= 1) return;
     let ws;
