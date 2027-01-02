@@ -35,6 +35,19 @@ async function fillMissingNames(rows) {
 /* ---------- orders ---------- */
 /* تفاصيل البند اللي العميل كتبها وبتضيع من الشاشة: ملاحظته، لون الطباعة، الوجهين، والملف.
    الأعمدة الحقيقية في order_items: notes / print_color_names / print_faces / file_name / file_path / files */
+/* 2027-01-02: أكواد داخلية (print_only / plain_only / plain_and_print) ممنوع تظهر في تفاصيل الطلب
+   كأنها كلام العميل — بتتحول لعربي مفهوم وقت العرض، والبيانات نفسها مش بتتغير. */
+const CODE_AR = { print_only: 'مطبوع', printed_only: 'مطبوع', plain_only: 'سادة', plain_and_print: 'سادة أو مطبوع' };
+function noteText(v) {
+  let s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  /* الكود لوحده (اسم نوع الطباعة) → كلمة عربية مفهومة */
+  if (CODE_AR[s.toLowerCase()] !== undefined) return CODE_AR[s.toLowerCase()];
+  s = s.replace(/^\s*طباعة\s*:\s*(print_only|printed_only|plain_only|plain_and_print)\s*$/i,
+    (_m, c) => 'طباعة: ' + (CODE_AR[String(c).toLowerCase()] || ''));
+  s = s.replace(/\b(print_only|printed_only|plain_only|plain_and_print)\b/gi, m => CODE_AR[String(m).toLowerCase()] || m);
+  return s.replace(/\s{2,}/g, ' ').trim();
+}
 function itemExtras(it, urls){
   var out = '';
   try{
@@ -42,7 +55,7 @@ function itemExtras(it, urls){
     if (Array.isArray(cn)) cn = cn.filter(Boolean).join(' · ');
     if (cn) out += ' <span class="muted">· لون: ' + esc(String(cn)) + '</span>';
     if (Number(it.print_faces) === 2) out += ' <span class="muted">· وجهين</span>';
-    var note = it.notes;
+    var note = noteText(it.notes);
     if (note) out += '<div style="margin-top:5px;font-size:12px;line-height:1.7;background:#fff8ec;border:1px solid #f3dcb3;border-radius:8px;padding:6px 8px"><b>ملاحظة العميل:</b> ' + esc(String(note)) + '</div>';
     var f0 = (Array.isArray(it.files) && it.files[0]) ? it.files[0] : null;
     var fn = it.file_name || (f0 && (f0.name || f0.file_name)) || null;
@@ -254,7 +267,7 @@ async function orderOpen(id) {
       ${contactBlock}${waBlock}
       <div class="panel" style="margin-bottom:14px"><div class="bar"><b>البنود (${items.length})</b></div>
         ${items.length ? `<table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>طباعة</th><th>تصميم</th><th>تعديل</th></tr></thead><tbody>` +
-          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${it.print_option_name ? ' <span class="muted">· طباعة: ' + esc(it.print_option_name) + '</span>' : ''}${itemExtras(it, FILEURL)}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
+          items.map(it => `<tr><td>${esc(it.product_name || it.product_id || '')}${it.material_name ? ' <span class="muted">/ ' + esc(it.material_name) + '</span>' : ''}${it.size ? ' <span class="muted">· ' + esc(it.size) + '</span>' : ''}${noteText(it.print_option_name) ? ' <span class="muted">· طباعة: ' + esc(noteText(it.print_option_name)) + '</span>' : ''}${itemExtras(it, FILEURL)}${it.cancelled_at ? ' <span class="pill bad">ملغي</span>' : ''}</td>
             <td class="num">${money(it.qty)} ${esc(it.qty_unit || '')}</td><td class="num">${unitOf(it) == null ? '—' : money(unitOf(it))}${(pmodes[it.product_id] && Number(pmodes[it.product_id].per) > 1) ? `<div class="muted" style="font-size:11px">لكل ${pmodes[it.product_id].per} ${esc(pmodes[it.product_id].qty_unit || '')}</div>` : ''}</td><td class="num">${money(it.line_total)}</td>
             <td class="num">${money(it.print_price)}</td><td class="num">${designCell(it)}</td>
             <td class="row-actions" style="white-space:nowrap"><input type="number" step="any" value="${it.qty}" data-qq="${esc(it.id)}" style="width:74px;padding:4px 6px;border:1px solid var(--line);border-radius:6px"><button class="btn sm" data-qs="${esc(it.id)}">حفظ</button><button class="btn sm" data-qd="${esc(it.id)}">حذف</button></td></tr>`).join('') + '</tbody></table>'
@@ -293,8 +306,8 @@ async function orderOpen(id) {
           <div class="field"><label>&nbsp;</label><button class="btn primary sm" id="depAdd">تسجيل دفعة</button></div>
         </div>
       </div>
-      ${(o.notes && String(o.notes).trim()) ? `<div class="sect"><h4>ملاحظة العميل</h4>
-        <div style="background:#fff8ec;border:1px solid #f3dcb3;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.9;white-space:pre-wrap">${esc(String(o.notes))}</div>
+      ${noteText(o.notes) ? `<div class="sect"><h4>ملاحظة العميل</h4>
+        <div style="background:#fff8ec;border:1px solid #f3dcb3;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.9;white-space:pre-wrap">${esc(noteText(o.notes))}</div>
         <div class="muted" style="font-size:11px;margin-top:6px">دي كلمة العميل نفسه وقت الطلب — للقراءة بس.</div>
       </div>` : ''}
       <div class="sect"><h4>تغيير الحالة</h4>
